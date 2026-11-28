@@ -16,15 +16,25 @@ const RETIRED_STORES = ['stateOfMind', 'medications', 'doseEvents'];
 export const ALL_STORES = ['exercises', 'workouts', 'sets'];
 
 let _db = null;
+let _opening = null;
+
+function resetConnection(db) {
+  if (_db === db) _db = null;
+  db.close();
+}
 
 export function openDB() {
   if (_db) return Promise.resolve(_db);
-  return new Promise((resolve, reject) => {
+  if (_opening) return _opening;
+  _opening = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
-      _db = req.result;
-      resolve(_db);
+      const db = req.result;
+      db.onclose = () => resetConnection(db);
+      db.onversionchange = () => resetConnection(db);
+      _db = db;
+      resolve(db);
     };
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -53,7 +63,8 @@ export function openDB() {
         if (db.objectStoreNames.contains(name)) db.deleteObjectStore(name);
       }
     };
-  });
+  }).finally(() => { _opening = null; });
+  return _opening;
 }
 
 function promisify(req) {
@@ -63,9 +74,21 @@ function promisify(req) {
   });
 }
 
-async function txStore(name, mode = 'readonly') {
+async function createTransaction(stores, mode) {
   const db = await openDB();
-  return db.transaction(name, mode).objectStore(name);
+  try {
+    return db.transaction(stores, mode);
+  } catch (err) {
+    if (!['InvalidStateError', 'UnknownError'].includes(err.name)) throw err;
+    // Safari can lose its storage connection while the PWA is backgrounded.
+    // Only retry transaction creation; never replay a partly executed callback.
+    resetConnection(db);
+    return (await openDB()).transaction(stores, mode);
+  }
+}
+
+async function txStore(name) {
+  return (await createTransaction(name, 'readonly')).objectStore(name);
 }
 
 /**
@@ -75,9 +98,9 @@ async function txStore(name, mode = 'readonly') {
  * synchronously (e.g. a bad record makes store.put throw during a restore),
  * the transaction is aborted so a partial write can never commit.
  */
-function runTx(db, stores, fn) {
+async function runTx(stores, fn) {
+  const tx = await createTransaction(stores, 'readwrite');
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(stores, 'readwrite');
     let result;
     try {
       result = fn(tx);
@@ -87,8 +110,8 @@ function runTx(db, stores, fn) {
       return;
     }
     tx.oncomplete = () => resolve(result);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error || new Error('Storage transaction failed.'));
+    tx.onabort = () => reject(tx.error || new Error('Storage transaction failed.'));
   });
 }
 
@@ -101,27 +124,27 @@ export async function get(store, id) {
 }
 
 export async function put(store, value) {
-  await promisify((await txStore(store, 'readwrite')).put(value));
-  return value;
+  return runTx(store, (tx) => {
+    tx.objectStore(store).put(value);
+    return value;
+  });
 }
 
 export async function putMany(store, values) {
-  const db = await openDB();
-  return runTx(db, store, (tx) => {
+  return runTx(store, (tx) => {
     const s = tx.objectStore(store);
     for (const v of values) s.put(v);
   });
 }
 
 export async function del(store, id) {
-  return promisify((await txStore(store, 'readwrite')).delete(id));
+  return runTx(store, (tx) => { tx.objectStore(store).delete(id); });
 }
 
 /** Delete many ids in one transaction (one disk commit instead of N). */
 export async function delMany(store, ids) {
   if (ids.length === 0) return;
-  const db = await openDB();
-  return runTx(db, store, (tx) => {
+  return runTx(store, (tx) => {
     const s = tx.objectStore(store);
     for (const id of ids) s.delete(id);
   });
@@ -144,8 +167,7 @@ export async function getByIndex(store, indexName, value) {
 }
 
 export async function clearAll() {
-  const db = await openDB();
-  return runTx(db, ALL_STORES, (tx) => {
+  return runTx(ALL_STORES, (tx) => {
     for (const name of ALL_STORES) tx.objectStore(name).clear();
   });
 }
@@ -155,8 +177,7 @@ export async function clearAll() {
  * is emptied). If any record is invalid, runTx aborts the transaction so the
  * existing data is never left half-erased. */
 export async function replaceAllData(rowsByStore) {
-  const db = await openDB();
-  return runTx(db, ALL_STORES, (tx) => {
+  return runTx(ALL_STORES, (tx) => {
     for (const name of ALL_STORES) {
       const store = tx.objectStore(name);
       store.clear();
@@ -166,6 +187,11 @@ export async function replaceAllData(rowsByStore) {
 }
 
 // ---------- Domain helpers ----------
+
+// Zero added weight is valid only for a bodyweight exercise.
+export function isFilledSet(set, exercise) {
+  return set.reps > 0 && (set.weight > 0 || (set.weight === 0 && exercise?.equipment === 'Bodyweight'));
+}
 
 /**
  * The single source of truth for which sets count as "performed":
@@ -214,7 +240,7 @@ export async function getExerciseSets(exerciseId) {
  * imported data where the source CSV had no end time.
  */
 export async function previousWorkoutSetsForExercise(exerciseId, excludeWorkoutId = null) {
-  const allSets = await getExerciseSets(exerciseId);
+  const [allSets, exercise] = await Promise.all([getExerciseSets(exerciseId), get('exercises', exerciseId)]);
   const byWorkout = new Map();
   for (const s of allSets) {
     if (excludeWorkoutId && s.workoutId === excludeWorkoutId) continue;
@@ -232,7 +258,8 @@ export async function previousWorkoutSetsForExercise(exerciseId, excludeWorkoutI
 
   const byOrder = (a, b) => a.order - b.order;
   for (const w of candidates) {
-    const mine = byWorkout.get(w.id);
+    const mine = byWorkout.get(w.id).filter((s) => isFilledSet(s, exercise));
+    if (!mine.length) continue;
     if (mine.some((s) => s.completed)) return mine.filter((s) => s.completed).sort(byOrder);
     // None of this exercise's rows were checked off. They only count when the
     // whole workout has no checked-off sets (imported / never-checked history).
@@ -273,7 +300,8 @@ export function buildPrevSlotMaps(allSets, allWorkouts, excludeWorkoutId = null)
   const byExercise = new Map();
   for (const s of performedSets(allSets)) {
     if (s.workoutId === excludeWorkoutId || !startedAt.has(s.workoutId)) continue;
-    if ((s.weight || 0) <= 0 || (s.reps || 0) <= 0) continue;
+    // These slots also feed goals; retain the model's positive-load rule.
+    if (!isFilledSet(s)) continue;
     let byW = byExercise.get(s.exerciseId);
     if (!byW) byExercise.set(s.exerciseId, (byW = new Map()));
     let arr = byW.get(s.workoutId);
@@ -351,9 +379,8 @@ const EQUIP_SUFFIX = /\s*\((barbell|dumbbell|machine|cable|bodyweight|kettlebell
  * recompute from set data at render time, so the merge is fully retroactive.
  */
 export async function mergeExercises(sourceId, targetId) {
-  const db = await openDB();
   const sets = await getByIndex('sets', 'exerciseId', sourceId);
-  return runTx(db, ['sets', 'exercises'], (tx) => {
+  return runTx(['sets', 'exercises'], (tx) => {
     const setStore = tx.objectStore('sets');
     for (const s of sets) setStore.put({ ...s, exerciseId: targetId });
     tx.objectStore('exercises').delete(sourceId);
@@ -435,8 +462,7 @@ export async function purgeCardioData() {
     (w) => affectedWorkouts.has(w.id) && !nonCardioByWorkout.get(w.id)
   );
 
-  const db = await openDB();
-  await runTx(db, ['exercises', 'sets', 'workouts'], (tx) => {
+  await runTx(['exercises', 'sets', 'workouts'], (tx) => {
     const exStore = tx.objectStore('exercises');
     const setStore = tx.objectStore('sets');
     const woStore = tx.objectStore('workouts');
@@ -484,8 +510,7 @@ export async function reorganizeOtherExercises(classify) {
     (w) => affected.has(w.id) && !survivingByWorkout.get(w.id)
   );
 
-  const db = await openDB();
-  await runTx(db, ['exercises', 'sets', 'workouts'], (tx) => {
+  await runTx(['exercises', 'sets', 'workouts'], (tx) => {
     const exStore = tx.objectStore('exercises');
     const setStore = tx.objectStore('sets');
     const woStore = tx.objectStore('workouts');
@@ -527,9 +552,8 @@ export async function reassignOtherEquipment() {
 /** Delete an exercise together with any sets still pointing at it, atomically,
  * so no orphaned set can render as "Unknown exercise". */
 export async function deleteExerciseAndSets(exerciseId) {
-  const db = await openDB();
   const sets = await getByIndex('sets', 'exerciseId', exerciseId);
-  return runTx(db, ['exercises', 'sets'], (tx) => {
+  return runTx(['exercises', 'sets'], (tx) => {
     tx.objectStore('exercises').delete(exerciseId);
     const setStore = tx.objectStore('sets');
     for (const s of sets) setStore.delete(s.id);
@@ -537,11 +561,18 @@ export async function deleteExerciseAndSets(exerciseId) {
 }
 
 export async function deleteWorkoutAndSets(workoutId) {
-  const db = await openDB();
   const sets = await getByIndex('sets', 'workoutId', workoutId);
-  return runTx(db, ['workouts', 'sets'], (tx) => {
+  return runTx(['workouts', 'sets'], (tx) => {
     tx.objectStore('workouts').delete(workoutId);
     const setStore = tx.objectStore('sets');
     for (const s of sets) setStore.delete(s.id);
+  });
+}
+
+/** Commit the finished workout and remove its unused rows together. */
+export async function finishWorkoutAndSets(workout, unusedIds) {
+  return runTx(['workouts', 'sets'], (tx) => {
+    for (const id of unusedIds) tx.objectStore('sets').delete(id);
+    tx.objectStore('workouts').put(workout);
   });
 }

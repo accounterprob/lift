@@ -1531,3 +1531,20 @@ body:has(.calc-fab) .toast {
   top: calc(var(--nav-height) + var(--top-inset) + 12px);
   bottom: auto;
 }
+
+/* Only visible while storage is refusing a save. */
+.save-status {
+  position: fixed;
+  top: calc(var(--nav-height) + var(--top-inset) + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 201;
+}

@@ -80,10 +80,12 @@ export function formatDateLong(d) {
 
 export function debounce(fn, delay = 200) {
   let timer = null;
-  return (...args) => {
+  const debounced = (...args) => {
     clearTimeout(timer);
     timer = setTimeout(() => fn(...args), delay);
   };
+  debounced.cancel = () => clearTimeout(timer);
+  return debounced;
 }
 
 /** Escape text for safe HTML interpolation. */
@@ -129,7 +131,7 @@ export function on(type, handler) {
  * Display a bottom sheet. Returns a dismiss function.
  * @param {{ html: string, onMount?: (sheetEl: HTMLElement, dismiss: () => void) => void }} config
  */
-export function showSheet({ html, onMount }) {
+export function showSheet({ html, onMount, onDismiss }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
   backdrop.innerHTML = `<div class="sheet"></div>`;
@@ -173,10 +175,15 @@ export function showSheet({ html, onMount }) {
   vv?.addEventListener('resize', syncHeight);
   vv?.addEventListener('scroll', syncHeight);
 
+  let dismissed = false;
   function dismiss() {
+    if (dismissed) return;
+    dismissed = true;
     backdrop.remove();
     vv?.removeEventListener('resize', syncHeight);
     vv?.removeEventListener('scroll', syncHeight);
+    onDismiss?.();
+    emit('sheet:closed');
   }
   // Let the tab bar (main.js) close any open sheets when switching tabs.
   backdrop.dismissSheet = dismiss;

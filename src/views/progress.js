@@ -1,6 +1,10 @@
+import { createViewContext, watchHistory } from '../view-context.js';
+import { mountHistoryList } from '../history-list.js';
+import { saveHistorySet } from '../history-edits.js';
+import { flushSaves, getAllWithSaves as getAll, getWorkoutSetsWithSaves as getWorkoutSets } from '../save-status.js';
 import {
-  getFinishedWorkouts, getAll, get, getWorkoutSets, deleteWorkoutAndSets, put,
-  performedSets,
+  getFinishedWorkouts, get, deleteWorkoutAndSets,
+  performedSets, isFilledSet,
 } from '../db.js';
 import {
   esc, formatVolumeLbs, formatDateShort, formatDateLong, formatDurationShort,
@@ -36,16 +40,19 @@ function signedPct(r) {
   return `${r > 0 ? '+' : ''}${r}%`;
 }
 
-export function renderProgressTab(ctx) {
-  let mounted = true;
-  loadSnapshot().then((snap) => {
-    if (!mounted) return;
-    snapshot = snap;
-    renderOverview(ctx);
-  }).catch((err) => {
-    if (mounted) ctx.container.innerHTML = errorState(err);
-  });
-  return () => { mounted = false; };
+export function renderProgressTab(parent) {
+  const ctx = parent.page();
+  refreshProgress(ctx, () => renderOverview(parent));
+  return () => parent.dispose();
+}
+
+async function refreshProgress(ctx, render) {
+  try {
+    const loaded = await loadSnapshot();
+    if (!ctx.isCurrent()) return;
+    snapshot = loaded;
+    render();
+  } catch (err) { ctx.fail(err); }
 }
 
 async function loadSnapshot() {
@@ -86,7 +93,7 @@ async function loadSnapshot() {
       ec.count += 1;
       exerciseCounts.set(s.exerciseId, ec);
 
-      if (s.weight > 0 && s.reps > 0) {
+      if (isFilledSet(s, ex)) {
         const cur = bestByExercise.get(s.exerciseId);
         if (!cur || s.weight > cur.weight || (s.weight === cur.weight && s.reps > cur.reps)) {
           bestByExercise.set(s.exerciseId, {
@@ -191,7 +198,10 @@ function seriesByDay(pointsByDay) {
   return series;
 }
 
-function renderOverview(ctx) {
+function renderOverview(parent) {
+  if (!parent.isCurrent()) return;
+  const ctx = parent.page();
+  watchHistory(ctx, () => refreshProgress(ctx, () => renderOverview(parent)));
   ctx.setTitle('Progress');
   ctx.setBack(null);
   ctx.setAction({
@@ -216,7 +226,7 @@ function renderOverview(ctx) {
   ctx.container.innerHTML = `
     <div class="section">Totals</div>
     <div class="form-section">
-      <div class="stat-row"><div class="stat-label">Total Volume</div><div class="stat-value">${formatVolumeLbs(totalVolume)}</div></div>
+      <div class="stat-row"><div class="stat-label">Total Volume</div><div class="stat-value" data-summary="volume">${formatVolumeLbs(totalVolume)}</div></div>
       <div class="stat-row"><div class="stat-label">Total Sets</div><div class="stat-value">${totalSets.toLocaleString()}</div></div>
     </div>
 
@@ -266,24 +276,27 @@ function renderOverview(ctx) {
     });
   }
 
-  wirePageLinks(ctx);
+  wirePageLinks(ctx, parent);
 }
 
 /** Wire the overview's sub-page rows. */
-function wirePageLinks(ctx) {
+function wirePageLinks(ctx, parent) {
   for (const row of ctx.container.querySelectorAll('[data-page]')) {
     row.addEventListener('click', () => {
       const page = row.dataset.page;
-      if (page === 'trained') renderMostTrained(ctx);
-      else if (page === 'prs') renderPRs(ctx);
-      else if (page === 'history') renderHistoryList(ctx);
+      if (page === 'trained') renderMostTrained(parent);
+      else if (page === 'prs') renderPRs(parent);
+      else if (page === 'history') renderHistoryList(parent);
     });
   }
 }
 
-function renderMostTrained(ctx) {
+function renderMostTrained(parent) {
+  if (!parent.isCurrent()) return;
+  const ctx = parent.page();
+  watchHistory(ctx, () => refreshProgress(ctx, () => renderMostTrained(parent)));
   ctx.setTitle('Most-Trained');
-  ctx.setBack(() => renderOverview(ctx));
+  ctx.setBack(() => renderOverview(parent));
   ctx.setAction(null);
 
   const { topExercises } = snapshot;
@@ -303,9 +316,12 @@ function renderMostTrained(ctx) {
   wireExerciseLinks(ctx);
 }
 
-function renderPRs(ctx) {
+function renderPRs(parent) {
+  if (!parent.isCurrent()) return;
+  const ctx = parent.page();
+  watchHistory(ctx, () => refreshProgress(ctx, () => renderPRs(parent)));
   ctx.setTitle('Personal Records');
-  ctx.setBack(() => renderOverview(ctx));
+  ctx.setBack(() => renderOverview(parent));
   ctx.setAction(null);
 
   const { prs } = snapshot;
@@ -340,32 +356,36 @@ function renderPRs(ctx) {
 function wireExerciseLinks(ctx) {
   for (const el of ctx.container.querySelectorAll('[data-exercise-id]')) {
     el.addEventListener('click', () => {
-      openExerciseDetailSheet(el.dataset.exerciseId);
+      openExerciseDetailSheet(el.dataset.exerciseId, ctx);
     });
   }
 }
 
-function renderHistoryList(ctx) {
+function renderHistoryList(parent) {
+  if (!parent.isCurrent()) return;
+  const ctx = parent.page();
+  watchHistory(ctx, () => refreshProgress(ctx, () => renderHistoryList(parent)));
   ctx.setTitle('Workout History');
-  ctx.setBack(() => renderOverview(ctx));
+  ctx.setBack(() => renderOverview(parent));
   ctx.setAction(null);
 
   const { workouts, setsByWorkout, exMap } = snapshot;
   ctx.container.innerHTML = `
-    <div class="list" style="margin-top: 16px;">
-      ${workouts.map((w) => renderHistoryRow(w, setsByWorkout.get(w.id) || [], exMap)).join('')}
+    <div class="list history-list" style="margin-top: 16px;"></div>
+    <div class="action-section" style="text-align: center;">
+      <button class="chip" id="history-more">Show more</button>
     </div>
   `;
   ctx.container.scrollTop = 0;
-
-  for (const row of ctx.container.querySelectorAll('[data-workout-id]')) {
-    row.addEventListener('click', () => {
-      const wid = row.dataset.workoutId;
-      renderWorkoutDetail(ctx, wid).catch((err) => {
-        ctx.container.innerHTML = errorState(err);
-      });
-    });
-  }
+  ctx.onDispose(mountHistoryList({
+    list: ctx.container.querySelector('.history-list'),
+    more: ctx.container.querySelector('#history-more'),
+    workouts,
+    renderRow: (w) => renderHistoryRow(w, setsByWorkout.get(w.id) || [], exMap),
+    onSelect: (id) => renderWorkoutDetail(parent, id),
+    root: ctx.container,
+    isCurrent: ctx.isCurrent,
+  }));
 }
 
 function renderHistoryRow(workout, sets, exMap) {
@@ -434,8 +454,8 @@ async function buildWorkoutDetail(workoutId) {
     <div class="form-section">
       <div class="stat-row"><div class="stat-label">Date</div><div class="stat-value">${formatDateLong(workout.startedAt)}</div></div>
       <div class="stat-row"><div class="stat-label">Duration</div><div class="stat-value">${formatDurationShort(duration)}</div></div>
-      <div class="stat-row"><div class="stat-label">Total Volume</div><div class="stat-value">${formatVolumeLbs(totalVolume)}</div></div>
-      <div class="stat-row"><div class="stat-label">Completed Sets</div><div class="stat-value">${completedCount}</div></div>
+      <div class="stat-row"><div class="stat-label">Total Volume</div><div class="stat-value" data-summary="volume">${formatVolumeLbs(totalVolume)}</div></div>
+      <div class="stat-row"><div class="stat-label">Completed Sets</div><div class="stat-value" data-summary="sets">${completedCount}</div></div>
     </div>
 
     ${exerciseIds.map((eid) => {
@@ -494,38 +514,52 @@ function wireSetEditors(rootEl, sets) {
       if (!set) return;
       if (input.dataset.field === 'weight') set.weight = parseFloat(input.value) || 0;
       else set.reps = parseInt(input.value, 10) || 0;
-      await put('sets', { ...set });
+      const counted = performedSets(sets);
+      const volume = rootEl.querySelector('[data-summary="volume"]');
+      const count = rootEl.querySelector('[data-summary="sets"]');
+      if (volume) volume.textContent = formatVolumeLbs(counted.reduce((sum, s) => sum + s.weight * s.reps, 0));
+      if (count) count.textContent = String(counted.length);
+      await saveHistorySet(set);
     });
   }
 }
 
-async function renderWorkoutDetail(ctx, workoutId) {
-  // Edits made here change volumes/PRs, so reload the snapshot on the way back.
-  ctx.setBack(async () => {
-    snapshot = await loadSnapshot();
-    renderHistoryList(ctx);
-  });
-  ctx.setAction({
-    label: 'Delete workout',
-    html: trashIcon(),
-    onClick: async () => {
-      if (!(await ui.confirm('This can\'t be undone.', { title: 'Delete workout?', ok: 'Delete', danger: true }))) return;
-      await deleteWorkoutAndSets(workoutId);
-      emit('data:changed');
-    },
-  });
+async function renderWorkoutDetail(parent, workoutId) {
+  const ctx = parent.page();
+  try {
+    // Edits made here change volumes/PRs, so reload the snapshot on the way back.
+    ctx.setBack(() => refreshProgress(ctx, () => renderHistoryList(parent)));
+    ctx.setAction({
+      label: 'Delete workout',
+      html: trashIcon(),
+      onClick: async () => {
+        if (!(await ui.confirm('This can\'t be undone.', { title: 'Delete workout?', ok: 'Delete', danger: true }))) return;
+        if (!ctx.isCurrent()) return;
+        const saved = await flushSaves();
+        if (!ctx.isCurrent()) return;
+        if (!saved) {
+          await ui.alert('Your edits could not be saved yet. Please try again.', { title: 'Not saved yet' });
+          return;
+        }
+        if (!ctx.isCurrent()) return;
+        await deleteWorkoutAndSets(workoutId);
+        emit('data:changed');
+      },
+    });
 
-  const detail = await buildWorkoutDetail(workoutId);
-  if (!detail) {
-    ctx.container.innerHTML = errorState({ message: 'Workout not found.' });
-    return;
-  }
+    const detail = await buildWorkoutDetail(workoutId);
+    if (!ctx.isCurrent()) return;
+    if (!detail) {
+      ctx.container.innerHTML = errorState({ message: 'Workout not found.' });
+      return;
+    }
 
-  ctx.setTitle(detail.workout.name);
-  ctx.container.innerHTML = detail.html;
-  ctx.container.scrollTop = 0;
-  wireExerciseLinks(ctx);
-  wireSetEditors(ctx.container, detail.sets);
+    ctx.setTitle(detail.workout.name);
+    ctx.container.innerHTML = detail.html;
+    ctx.container.scrollTop = 0;
+    wireExerciseLinks(ctx);
+    wireSetEditors(ctx.container, detail.sets);
+  } catch (err) { ctx.fail(err); }
 }
 
 /**
@@ -533,24 +567,31 @@ async function renderWorkoutDetail(ctx, workoutId) {
  * exercise detail's "Recent Sets" so tapping a set jumps to the workout it
  * came from without leaving the current view (or an active workout).
  */
-export async function openWorkoutDetailSheet(workoutId) {
-  const detail = await buildWorkoutDetail(workoutId);
-  if (!detail) return;
-  const dismiss = showSheet({
-    html: `
-      <div class="sheet-header">
-        <button class="btn-text" id="wd-close">Done</button>
-        <div class="title">${esc(detail.workout.name)}</div>
-        <span style="width: 60px;"></span>
-      </div>
-      <div class="sheet-content">${detail.html}</div>
-    `,
-    onMount(sheet) {
-      sheet.querySelector('#wd-close').addEventListener('click', () => dismiss());
-      for (const el of sheet.querySelectorAll('[data-exercise-id]')) {
-        el.addEventListener('click', () => openExerciseDetailSheet(el.dataset.exerciseId));
-      }
-      wireSetEditors(sheet, detail.sets);
-    },
-  });
+export async function openWorkoutDetailSheet(workoutId, parent) {
+  if (!parent.isCurrent()) return;
+  try {
+    const detail = await buildWorkoutDetail(workoutId);
+    if (!parent.isCurrent() || !detail) return;
+    let ctx;
+    const dismiss = showSheet({
+      html: `
+        <div class="sheet-header">
+          <button class="btn-text" id="wd-close">Done</button>
+          <div class="title">${esc(detail.workout.name)}</div>
+          <span style="width: 60px;"></span>
+        </div>
+        <div class="sheet-content">${detail.html}</div>
+      `,
+      onDismiss: () => ctx.dispose(),
+      onMount(sheet) {
+        ctx = createViewContext({ ...parent, container: sheet });
+        parent.onDispose(() => { ctx.dispose(); dismiss(); });
+        sheet.querySelector('#wd-close').addEventListener('click', () => dismiss());
+        for (const el of sheet.querySelectorAll('[data-exercise-id]')) {
+          el.addEventListener('click', () => openExerciseDetailSheet(el.dataset.exerciseId, ctx));
+        }
+        wireSetEditors(sheet, detail.sets);
+      },
+    });
+  } catch (err) { parent.fail(err); }
 }

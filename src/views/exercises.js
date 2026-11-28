@@ -1,3 +1,4 @@
+import { createViewContext, watchHistory } from '../view-context.js';
 import {
   getAll, get, getActiveWorkout, getExerciseSets, deleteExerciseAndSets, performedSets,
 } from '../db.js';
@@ -10,95 +11,94 @@ import { primaryMuscleFor, displayName, exerciseRowMain, setCountLabel, muscleCh
 import { mountTimeSeriesChart } from '../charts.js';
 
 export function renderExercisesTab(ctx) {
-  let mounted = true;
-  renderList(ctx).catch((err) => {
-    if (mounted) ctx.container.innerHTML = errorState(err);
-  });
-  return () => { mounted = false; };
+  renderList(ctx);
+  return () => ctx.dispose();
 }
 
-async function renderList(ctx) {
-  ctx.setTitle('Exercises');
-  ctx.setBack(null);
-  ctx.setAction({
-    label: 'Add exercise',
-    html: '<span style="font-size: 24px;">+</span>',
-    onClick: () => {
-      openExerciseForm(null);  // create mode emits data:changed itself
-    },
-  });
+async function renderList(parent) {
+  const ctx = parent.page();
+  try {
+    ctx.setTitle('Exercises');
+    ctx.setBack(null);
+    ctx.setAction({
+      label: 'Add exercise',
+      html: '<span style="font-size: 24px;">+</span>',
+      onClick: () => {
+        openExerciseForm(null);  // create mode emits data:changed itself
+      },
+    });
 
-  const [rawExercises, allSets] = await Promise.all([getAll('exercises'), getAll('sets')]);
-  const allExercises = rawExercises.sort((a, b) => a.name.localeCompare(b.name));
-  const setCounts = new Map();
-  for (const s of allSets) {
-    setCounts.set(s.exerciseId, (setCounts.get(s.exerciseId) ?? 0) + 1);
-  }
-
-  let search = '';
-  let category = null;
-
-  ctx.container.innerHTML = `
-    <div class="search-bar">
-      <input class="search-input" id="ex-search" placeholder="Search exercises" />
-    </div>
-    <div class="chip-row" id="ex-chips"></div>
-    <div class="list" id="ex-list"></div>
-  `;
-  ctx.container.scrollTop = 0;
-
-  const listEl = ctx.container.querySelector('#ex-list');
-  const chipsEl = ctx.container.querySelector('#ex-chips');
-  const searchInput = ctx.container.querySelector('#ex-search');
-
-  function renderChips() {
-    chipsEl.innerHTML = muscleChipsHtml(allExercises, category);
-    for (const chip of chipsEl.querySelectorAll('.chip')) {
-      chip.addEventListener('click', () => {
-        const c = chip.dataset.cat;
-        category = c === 'All' ? null : c;
-        renderChips();
-        renderRows();
-      });
-    }
-  }
-
-  function renderRows() {
-    const filtered = allExercises
-      .filter((e) => !category || primaryMuscleFor(e) === category)
-      .filter((e) => !search || e.name.toLowerCase().includes(search.toLowerCase()));
-
-    if (filtered.length === 0) {
-      listEl.innerHTML = `<div class="list-row"><div class="row-main" style="color: var(--text-secondary);">No matches</div></div>`;
-      return;
+    const [rawExercises, allSets] = await Promise.all([getAll('exercises'), getAll('sets')]);
+    if (!ctx.isCurrent()) return;
+    const allExercises = rawExercises.sort((a, b) => a.name.localeCompare(b.name));
+    const setCounts = new Map();
+    for (const s of allSets) {
+      setCounts.set(s.exerciseId, (setCounts.get(s.exerciseId) ?? 0) + 1);
     }
 
-    listEl.innerHTML = filtered
-      .map((e) => `
-        <button class="list-row" data-id="${e.id}">
-          ${exerciseRowMain(e)}
-          <div class="row-trailing trailing-stack">${setCountLabel(setCounts.get(e.id) ?? 0)}</div>
-          <div class="chevron">›</div>
-        </button>
-      `)
-      .join('');
+    let search = '';
+    let category = null;
 
-    for (const row of listEl.querySelectorAll('[data-id]')) {
-      row.addEventListener('click', () => {
-        renderDetail(ctx, row.dataset.id).catch((err) => {
-          ctx.container.innerHTML = errorState(err);
+    ctx.container.innerHTML = `
+      <div class="search-bar">
+        <input class="search-input" id="ex-search" placeholder="Search exercises" />
+      </div>
+      <div class="chip-row" id="ex-chips"></div>
+      <div class="list" id="ex-list"></div>
+    `;
+    ctx.container.scrollTop = 0;
+
+    const listEl = ctx.container.querySelector('#ex-list');
+    const chipsEl = ctx.container.querySelector('#ex-chips');
+    const searchInput = ctx.container.querySelector('#ex-search');
+
+    function renderChips() {
+      chipsEl.innerHTML = muscleChipsHtml(allExercises, category);
+      for (const chip of chipsEl.querySelectorAll('.chip')) {
+        chip.addEventListener('click', () => {
+          const c = chip.dataset.cat;
+          category = c === 'All' ? null : c;
+          renderChips();
+          renderRows();
         });
-      });
+      }
     }
-  }
 
-  searchInput.addEventListener('input', () => {
-    search = searchInput.value;
+    function renderRows() {
+      const filtered = allExercises
+        .filter((e) => !category || primaryMuscleFor(e) === category)
+        .filter((e) => !search || e.name.toLowerCase().includes(search.toLowerCase()));
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="list-row"><div class="row-main" style="color: var(--text-secondary);">No matches</div></div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((e) => `
+          <button class="list-row" data-id="${e.id}">
+            ${exerciseRowMain(e)}
+            <div class="row-trailing trailing-stack">${setCountLabel(setCounts.get(e.id) ?? 0)}</div>
+            <div class="chevron">›</div>
+          </button>
+        `)
+        .join('');
+
+      for (const row of listEl.querySelectorAll('[data-id]')) {
+        row.addEventListener('click', () => {
+          renderDetail(parent, row.dataset.id);
+        });
+      }
+    }
+
+    searchInput.addEventListener('input', () => {
+      search = searchInput.value;
+      renderRows();
+    });
+
+    renderChips();
     renderRows();
-  });
-
-  renderChips();
-  renderRows();
+  } catch (err) { ctx.fail(err); }
 }
 
 function renderDetail(ctx, exerciseId) {
@@ -111,55 +111,63 @@ function renderDetail(ctx, exerciseId) {
  * Exercises tab list and by tapping a movement's name in the active workout,
  * so both navigations look and behave identically (tab bar stays visible).
  */
-export async function renderExerciseDetailPage(ctx, exerciseId, onBack) {
-  ctx.setBack(onBack);
+export async function renderExerciseDetailPage(parent, exerciseId, onBack) {
+  const ctx = parent.page();
+  try {
+    ctx.setBack(onBack);
 
-  const detail = await buildExerciseDetail(exerciseId);
-  if (!detail) {
-    ctx.container.innerHTML = errorState({ message: 'Exercise not found.' });
-    return;
-  }
+    const detail = await buildExerciseDetail(exerciseId);
+    if (!ctx.isCurrent()) return;
+    if (!detail) {
+      ctx.container.innerHTML = errorState({ message: 'Exercise not found.' });
+      return;
+    }
 
-  ctx.setTitle(displayName(detail.exercise));
-  ctx.setAction(detail.exercise.isCustom
-    ? {
-        label: 'Delete exercise',
-        html: trashIcon(),
-        onClick: async () => {
-          if (detail.completed.length > 0) {
-            await ui.alert(`This exercise has ${detail.completed.length} logged set${detail.completed.length === 1 ? '' : 's'}.`, { title: 'Can\'t delete' });
-            return;
-          }
-          const active = await getActiveWorkout();
-          const sets = await getExerciseSets(exerciseId);
-          if (active && sets.some((s) => s.workoutId === active.id)) {
-            await ui.alert('It\'s in your current workout. Remove it there first.', { title: 'Can\'t delete' });
-            return;
-          }
-          if (!(await ui.confirm('', { title: 'Delete exercise?', ok: 'Delete', danger: true }))) return;
-          // Also clears any never-performed leftover rows, so nothing is orphaned.
-          await deleteExerciseAndSets(exerciseId);
-          emit('data:changed');
-        },
-      }
-    : null);
+    ctx.setTitle(displayName(detail.exercise));
+    ctx.setAction(detail.exercise.isCustom
+      ? {
+          label: 'Delete exercise',
+          html: trashIcon(),
+          onClick: async () => {
+            if (detail.completed.length > 0) {
+              await ui.alert(`This exercise has ${detail.completed.length} logged set${detail.completed.length === 1 ? '' : 's'}.`, { title: 'Can\'t delete' });
+              return;
+            }
+            const active = await getActiveWorkout();
+            if (!ctx.isCurrent()) return;
+            const sets = await getExerciseSets(exerciseId);
+            if (!ctx.isCurrent()) return;
+            if (active && sets.some((s) => s.workoutId === active.id)) {
+              await ui.alert('It\'s in your current workout. Remove it there first.', { title: 'Can\'t delete' });
+              return;
+            }
+            if (!(await ui.confirm('', { title: 'Delete exercise?', ok: 'Delete', danger: true }))) return;
+            if (!ctx.isCurrent()) return;
+            // Also clears any never-performed leftover rows, so nothing is orphaned.
+            await deleteExerciseAndSets(exerciseId);
+            emit('data:changed');
+          },
+        }
+      : null);
 
-  ctx.container.innerHTML = detail.html;
-  ctx.container.scrollTop = 0;
-  ctx.container.querySelector('#exd-edit')?.addEventListener('click', () => {
-    openExerciseForm(detail.exercise, () => renderExerciseDetailPage(ctx, exerciseId, onBack));
-  });
-  wireRecentSetLinks(ctx.container);
-  const mount = ctx.container.querySelector('.exercise-chart-mount');
-  if (mount && detail.chartData.length > 0) {
-    mountTimeSeriesChart(mount, detail.chartData, { unit: 'lbs' });
-  }
+    ctx.container.innerHTML = detail.html;
+    ctx.container.scrollTop = 0;
+    ctx.container.querySelector('#exd-edit')?.addEventListener('click', () => {
+      openExerciseForm(detail.exercise, () => { if (ctx.isCurrent()) return renderExerciseDetailPage(parent, exerciseId, onBack); });
+    });
+    wireRecentSetLinks(ctx);
+    watchHistory(ctx, () => renderExerciseDetailPage(parent, exerciseId, onBack));
+    const mount = ctx.container.querySelector('.exercise-chart-mount');
+    if (mount && detail.chartData.length > 0) {
+      mountTimeSeriesChart(mount, detail.chartData, { unit: 'lbs' });
+    }
+  } catch (err) { ctx.fail(err); }
 }
 
 /** Each Recent Sets row opens the workout that set came from, in a sheet. */
-function wireRecentSetLinks(rootEl) {
-  for (const el of rootEl.querySelectorAll('.recent-set[data-workout-id]')) {
-    el.addEventListener('click', () => openWorkoutDetailSheet(el.dataset.workoutId));
+function wireRecentSetLinks(ctx) {
+  for (const el of ctx.container.querySelectorAll('.recent-set[data-workout-id]')) {
+    el.addEventListener('click', () => openWorkoutDetailSheet(el.dataset.workoutId, ctx));
   }
 }
 
@@ -168,36 +176,45 @@ function wireRecentSetLinks(rootEl) {
  * active workout so you can tap a movement's name and see its progression
  * without leaving your workout.
  */
-export async function openExerciseDetailSheet(exerciseId) {
-  const detail = await buildExerciseDetail(exerciseId);
-  if (!detail) return;
-  const dismiss = showSheet({
-    html: `
-      <div class="sheet-header">
-        <button class="btn-text" id="exd-close">Done</button>
-        <div class="title">${esc(displayName(detail.exercise))}</div>
-        <span style="width: 60px;"></span>
-      </div>
-      <div class="sheet-content">${detail.html}</div>
-    `,
-    onMount(sheet) {
-      sheet.querySelector('#exd-close').addEventListener('click', () => dismiss());
-      sheet.querySelector('#exd-edit')?.addEventListener('click', () => {
-        openExerciseForm(detail.exercise, () => {
-          // Refresh the active workout behind the sheet, then reopen the sheet
-          // with the updated name/details.
-          dismiss();
-          emit('data:changed');
-          openExerciseDetailSheet(exerciseId);
-        });
-      });
-      wireRecentSetLinks(sheet);
-      const mount = sheet.querySelector('.exercise-chart-mount');
-      if (mount && detail.chartData.length > 0) {
-        mountTimeSeriesChart(mount, detail.chartData, { unit: 'lbs' });
-      }
-    },
-  });
+export async function openExerciseDetailSheet(exerciseId, parent) {
+  if (!parent.isCurrent()) return;
+  try {
+    const detail = await buildExerciseDetail(exerciseId);
+    if (!parent.isCurrent() || !detail) return;
+    let ctx;
+    const dismiss = showSheet({
+      html: `
+        <div class="sheet-header">
+          <button class="btn-text" id="exd-close">Done</button>
+          <div class="title">${esc(displayName(detail.exercise))}</div>
+          <span style="width: 60px;"></span>
+        </div>
+        <div class="sheet-content">${detail.html}</div>
+      `,
+      onDismiss: () => ctx.dispose(),
+      onMount(sheet) {
+        ctx = createViewContext({ ...parent, container: sheet });
+        parent.onDispose(() => { ctx.dispose(); dismiss(); });
+        sheet.querySelector('#exd-close').addEventListener('click', () => dismiss());
+        const refresh = async () => {
+          const updated = await buildExerciseDetail(exerciseId);
+          if (!ctx.isCurrent() || !updated) return;
+          sheet.querySelector('.sheet-content').innerHTML = updated.html;
+          wireBody(updated);
+        };
+        function wireBody(data) {
+          wireRecentSetLinks(ctx);
+          const mount = sheet.querySelector('.exercise-chart-mount');
+          if (mount && data.chartData.length > 0) mountTimeSeriesChart(mount, data.chartData, { unit: 'lbs' });
+          sheet.querySelector('#exd-edit')?.addEventListener('click', () => {
+            openExerciseForm(data.exercise, () => { dismiss(); emit('data:changed'); });
+          });
+        }
+        wireBody(detail);
+        watchHistory(ctx, refresh);
+      },
+    });
+  } catch (err) { parent.fail(err); }
 }
 
 /** Computes stats + chart data + HTML body for an exercise. Returns null if not found. */

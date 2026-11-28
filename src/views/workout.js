@@ -1,17 +1,21 @@
 import {
-  getActiveWorkout,
-  getAll,
   getFinishedWorkouts,
   put,
-  putMany,
-  del,
-  delMany,
   deleteWorkoutAndSets,
+  finishWorkoutAndSets,
   previousWorkoutSetsForExercise,
   buildPrevSlotMaps,
   prevSlotIn,
-  performedSets,
+  performedSets, isFilledSet,
 } from '../db.js';
+import {
+  trackedPut, trackedPutMany as putMany, trackedDel as del, trackedDelMany as delMany,
+  getWorkoutSetsWithSaves,
+  flushSaves, getAllWithSaves as getAll, getActiveWorkoutWithSaves as getActiveWorkout,
+} from '../save-status.js';
+import { watchHistory } from '../view-context.js';
+import { setWorkoutActive } from '../app-busy.js';
+
 import {
   uuid, esc, formatDuration, formatWeight, formatVolume, showSheet, emit, debounce, showToast,
   workoutElapsedMs,
@@ -31,61 +35,65 @@ import {
 } from '../goals.js';
 import { renderExerciseDetailPage } from './exercises.js';
 
-export function renderWorkoutTab(ctx) {
-  let mounted = true;
+export function renderWorkoutTab(parent) {
+  const ctx = parent.page();
   let teardown = null;
 
   ctx.container.innerHTML = '';
 
   getActiveWorkout()
     .then((workout) => {
-      if (!mounted) return;
+      if (!ctx.isCurrent()) return;
       if (!workout) {
-        renderStart(ctx);
+        return renderStart(parent);
       } else {
-        teardown = renderActive(ctx, workout);
+        teardown = renderActive(parent, workout);
       }
     })
     .catch((err) => {
-      if (!mounted) return;
-      ctx.container.innerHTML = `<div class="empty-state"><div class="empty-icon">!</div><h2>Couldn't load</h2><p>${esc(err.message)}</p></div>`;
+      if (!ctx.isCurrent()) return;
+      ctx.fail(err);
     });
 
   return () => {
-    mounted = false;
+    ctx.dispose();
     if (typeof teardown === 'function') teardown();
   };
 }
 
-async function renderStart(ctx) {
-  ctx.setTitle('Workout');
-  const finished = await getFinishedWorkouts();
-  const last = finished[0]; // sorted newest first
-  const lastRotation = lastRotationWorkout(finished);
-  const todayName = lastRotation ? nextInRotation(lastRotation.normalized) : ROTATION[0];
+async function renderStart(parent) {
+  const ctx = parent.page();
+  try {
+    ctx.setTitle('Workout');
+    const finished = await getFinishedWorkouts();
+    if (!ctx.isCurrent()) return;
+    const last = finished[0]; // sorted newest first
+    const lastRotation = lastRotationWorkout(finished);
+    const todayName = lastRotation ? nextInRotation(lastRotation.normalized) : ROTATION[0];
 
-  // If the last rotation workout was already done today, the recommendation
-  // is for the NEXT session ("Tomorrow"), not today.
-  const doneToday = lastRotation && relativeDay(lastRotation.startedAt) === 'today';
-  const hintLabel = doneToday ? 'Tomorrow' : 'Today';
+    // If the last rotation workout was already done today, the recommendation
+    // is for the NEXT session ("Tomorrow"), not today.
+    const doneToday = lastRotation && relativeDay(lastRotation.startedAt) === 'today';
+    const hintLabel = doneToday ? 'Tomorrow' : 'Today';
 
-  const lastHint = last
-    ? `<div class="last-workout-hint">Last: <strong>${esc(last.name)}</strong> · ${relativeDay(last.startedAt)}</div>`
-    : '';
-  const todayHint = `<div class="next-workout-hint">${hintLabel}: <strong>${esc(todayName)}</strong></div>`;
+    const lastHint = last
+      ? `<div class="last-workout-hint">Last: <strong>${esc(last.name)}</strong> · ${relativeDay(last.startedAt)}</div>`
+      : '';
+    const todayHint = `<div class="next-workout-hint">${hintLabel}: <strong>${esc(todayName)}</strong></div>`;
 
-  ctx.container.innerHTML = `
-    <div class="workout-start">
-      <h2>No active workout</h2>
-      <p>Start one to begin logging sets.</p>
-      ${lastHint}
-      ${todayHint}
-    </div>
-    <div class="action-section">
-      <button id="start-btn" class="btn-primary">Start Empty Workout</button>
-    </div>
-  `;
-  ctx.container.querySelector('#start-btn').addEventListener('click', () => startNewWorkout(todayName, hintLabel));
+    ctx.container.innerHTML = `
+      <div class="workout-start">
+        <h2>No active workout</h2>
+        <p>Start one to begin logging sets.</p>
+        ${lastHint}
+        ${todayHint}
+      </div>
+      <div class="action-section">
+        <button id="start-btn" class="btn-primary">Start Empty Workout</button>
+      </div>
+    `;
+    ctx.container.querySelector('#start-btn').addEventListener('click', () => startNewWorkout(todayName, hintLabel));
+  } catch (err) { ctx.fail(err); }
 }
 
 // Day rotation + normalization live in days.js (shared with the Progress
@@ -112,7 +120,8 @@ function startNewWorkout(recommendedName, badgeLabel = 'Today') {
       endedAt: null,
       notes: '',
     };
-    await put('workouts', workout);
+    setWorkoutActive(true);
+    await trackedPut('workouts', workout);
     emit('workout:changed');
   }, badgeLabel);
 }
@@ -178,7 +187,18 @@ function openWorkoutTypePicker(recommendedName, onPick, badgeLabel = 'Today') {
   });
 }
 
-function renderActive(ctx, workout) {
+function renderActive(parent, workout) {
+  const ctx = parent.page();
+  const replans = new Set();
+  watchHistory(ctx, () => ctx.refresh());
+  let mounted = true;
+  let closing = false;
+  const changes = new Set();
+  async function runChange(fn) {
+    const task = fn();
+    changes.add(task);
+    try { return await task; } finally { changes.delete(task); }
+  }
   let allExercises = [];
   let allWorkouts = [];
   let sets = [];
@@ -223,6 +243,7 @@ function renderActive(ctx, workout) {
 
   // Live timer in the nav bar. It stands still while the workout is paused.
   const updateTimer = () => {
+    if (!ctx.isCurrent()) return;
     const time = formatDuration(workoutElapsedMs(workout) / 1000);
     ctx.setTitle(isPaused(workout) ? `Paused · ${time}` : time);
   };
@@ -242,11 +263,12 @@ function renderActive(ctx, workout) {
     });
   };
   async function togglePause() {
+    if (!ctx.isCurrent() || closing) return;
     if (isPaused(workout)) endPause(workout, Date.now());
     else workout.pausedAt = Date.now();
     showPauseButton();
     updateTimer();
-    await put('workouts', { ...workout });
+    await trackedPut('workouts', { ...workout });
   }
   showPauseButton();
 
@@ -255,15 +277,15 @@ function renderActive(ctx, workout) {
   const nameInput = ctx.container.querySelector('#wname');
   nameInput.addEventListener('input', async () => {
     workout.name = nameInput.value;
-    await put('workouts', { ...workout });
+    await trackedPut('workouts', { ...workout });
+    if (!ctx.isCurrent()) return;
     refreshDayTheme();
   });
 
   // All-time best single-workout volume per muscle, across the whole history.
   let muscleRecords = new Map();
   let volOpen = false; // per-muscle volume dropdown starts closed
-  // muscleShares per exercise object. reload() re-reads exercises as fresh
-  // objects, so an edited name or muscle misses the cache and takes effect.
+  // Exercise edits recreate the view and its per-object muscle cache.
   const sharesCache = new WeakMap();
   const sharesFor = (ex) => {
     let s = sharesCache.get(ex);
@@ -297,70 +319,119 @@ function renderActive(ctx, workout) {
       })
       : [];
     openExercisePicker(allExercises, setCountByExercise, suggested, async (selectedIds) => {
-      await addExercisesToWorkout(workout, sets, selectedIds);
-      await reload();
+      await runChange(async () => {
+        await addExercisesToWorkout(workout, sets, selectedIds);
+        await reload();
+      });
     });
   });
 
-  ctx.container.querySelector('#finish-btn').addEventListener('click', async () => {
-    const filled = sets.filter((s) => (s.weight || 0) > 0 && (s.reps || 0) > 0);
-    if (!sets.some((s) => s.completed) && filled.length === 0) {
-      // Saving an empty workout would still move the rotation on a day.
-      if (!(await ui.confirm('Nothing logged yet.', { title: 'Discard workout?', ok: 'Discard', danger: true }))) return;
-      await deleteWorkoutAndSets(workout.id);
-      emit('workout:changed');
-      return;
-    }
-    if (!sets.some((s) => s.completed)) {
-      // With nothing checked off, every filled-in row counts as done (the
-      // performedSets rule), so say so rather than saving it silently.
-      const n = filled.length;
-      if (!(await ui.confirm(`No sets are checked off. All ${n} filled-in set${n === 1 ? '' : 's'} will count as done.`, { title: 'Finish anyway?', ok: 'Finish' }))) return;
-    } else if (!(await ui.confirm('', { title: 'Finish workout?', ok: 'Finish' }))) return;
-    await finishWorkout(workout, sets);
+  async function closeWorkout(discard) {
+    if (!ctx.isCurrent() || closing) return;
+    closing = true;
+    ctx.container.inert = true;
+    const controls = [...document.querySelectorAll('button:not([disabled]), .active-workout input:not([disabled])')];
+    controls.forEach((el) => { el.disabled = true; });
     try {
-      const { filename } = await downloadBackup();
-      showToast(`Saved · backup: ${filename}`);
+      // Wait for additions that are still looking up their previous sets.
+      await Promise.all([...changes]);
+      if (!ctx.isCurrent()) return;
+      await refreshGoals(true);
+      if (!ctx.isCurrent()) return;
+      const saved = await flushSaves();
+      if (!ctx.isCurrent()) return;
+      if (!saved) {
+        await ui.alert('Your workout could not be saved yet. Your data is still on screen. Please try again.', { title: 'Not saved yet' });
+        return;
+      }
+      if (!ctx.isCurrent()) return;
+      const filled = sets.filter((s) => isFilledSet(s, allExercises.find((e) => e.id === s.exerciseId)));
+      const empty = !sets.some((s) => s.completed) && filled.length === 0;
+      if (discard || empty) {
+        const message = discard ? "This can't be undone." : 'Nothing logged yet.';
+        if (!(await ui.confirm(message, { title: 'Discard workout?', ok: 'Discard', danger: true }))) return;
+        if (!ctx.isCurrent()) return;
+        await deleteWorkoutAndSets(workout.id);
+      } else {
+        const message = !sets.some((s) => s.completed)
+          ? `No sets are checked off. All ${filled.length} filled-in set${filled.length === 1 ? '' : 's'} will count as done.`
+          : '';
+        if (!(await ui.confirm(message, { title: 'Finish workout?', ok: 'Finish' }))) return;
+        if (!ctx.isCurrent()) return;
+        await finishWorkout(workout, sets, allExercises);
+        try {
+          const { filename } = await downloadBackup();
+          if (ctx.isCurrent()) showToast(`Saved · backup: ${filename}`);
+        } catch (err) {
+          if (ctx.isCurrent()) showToast(`Saved · backup failed: ${err.message}`);
+        }
+        setTimeout(() => warmCalibration().catch((err) => console.warn('Goal calibration failed:', err)), 1500);
+      }
+      mounted = false;
+      emit('workout:changed');
+      setWorkoutActive(false);
     } catch (err) {
-      showToast(`Saved · backup failed: ${err.message}`);
+      console.error('Workout could not be closed', err);
+      if (!ctx.isCurrent()) return;
+      await ui.alert(`Your workout could not be ${discard ? 'discarded' : 'saved'} yet. Your data is still on screen. Please try again.`, { title: discard ? 'Could not discard' : 'Not saved yet' });
+    } finally {
+      closing = false;
+      // A close may have refreshed the tab; only release the original screen.
+      if (ctx.isCurrent()) ctx.container.inert = false;
+      controls.forEach((el) => { el.disabled = false; });
     }
-    emit('workout:changed');
-    // Re-fit the goal model to include this workout while the app is idle.
-    setTimeout(() => warmCalibration().catch((err) => console.warn('Goal calibration failed:', err)), 1500);
-  });
+  }
+  ctx.container.querySelector('#finish-btn').addEventListener('click', () => closeWorkout(false));
+  ctx.container.querySelector('#discard-btn').addEventListener('click', () => closeWorkout(true));
 
-  ctx.container.querySelector('#discard-btn').addEventListener('click', async () => {
-    if (!(await ui.confirm('This can\'t be undone.', { title: 'Discard workout?', ok: 'Discard', danger: true }))) return;
-    await deleteWorkoutAndSets(workout.id);
-    emit('workout:changed');
-  });
-
-  async function reload() {
-    // One read of each store per reload; everything below computes in memory.
+  let historyReady = null;
+  let reloadVersion = 0;
+  let historySetCounts = new Map();
+  async function loadHistory() {
     const [allSets, workoutsRead, exercises] = await Promise.all([
-      getAll('sets'),
-      getAll('workouts'),
-      getAll('exercises'),
+      getAll('sets'), getAll('workouts'), getAll('exercises'),
     ]);
+    if (!ctx.isCurrent()) return;
     allExercises = exercises;
     allWorkouts = workoutsRead;
-    sets = allSets
-      .filter((s) => s.workoutId === workout.id)
-      .sort((a, b) => a.order - b.order);
     prevByExercise = buildPrevSlotMaps(allSets, allWorkouts, workout.id);
     muscleRecords = computeMuscleRecords(allSets, exercises, workout.id);
-    setCountByExercise = new Map();
     for (const s of allSets) {
-      setCountByExercise.set(s.exerciseId, (setCountByExercise.get(s.exerciseId) ?? 0) + 1);
+      if (s.workoutId === workout.id) continue;
+      historySetCounts.set(s.exerciseId, (historySetCounts.get(s.exerciseId) ?? 0) + 1);
     }
     goalHistory = prepareHistory({ sets: allSets, workouts: allWorkouts, exercises, excludeWorkoutId: workout.id });
-    calibration = await loadCalibration(goalHistory, {
+    const loaded = await loadCalibration(goalHistory, {
       sets: allSets, workouts: allWorkouts, exercises, excludeWorkoutId: workout.id,
     });
-    await adoptLegacyBumps();
-    await refreshGoals();
-    renderSections();
-    updateRunningStats();
+    if (!ctx.isCurrent()) return;
+    calibration = loaded;
+  }
+
+  async function reload() {
+    if (!ctx.isCurrent()) return;
+    const version = ++reloadVersion;
+    const current = () => ctx.isCurrent() && version === reloadVersion;
+    try {
+      historyReady ??= loadHistory();
+      await historyReady;
+      if (!current()) return;
+      const activeSets = await getWorkoutSetsWithSaves(workout.id);
+      if (!current()) return;
+      sets = activeSets;
+      setCountByExercise = new Map(historySetCounts);
+      for (const s of sets) {
+        setCountByExercise.set(s.exerciseId, (setCountByExercise.get(s.exerciseId) ?? 0) + 1);
+      }
+      await adoptLegacyBumps();
+      if (!current()) return;
+      await refreshGoals();
+      if (!current()) return;
+      renderSections();
+      updateRunningStats();
+    } catch (err) {
+      if (current()) ctx.fail(err);
+    }
   }
 
   /** The set PREV used to show for a set's slot (type + position), or null. */
@@ -373,8 +444,8 @@ function renderActive(ctx, workout) {
    * user hasn't typed in or checked off) onto its new goal — so finishing a
    * set, rating it, or changing its numbers re-plans the sets after it.
    */
-  async function refreshGoals() {
-    if (!goalHistory || !calibration) return;
+  async function refreshGoals(allowClosing = false) {
+    if (!ctx.isCurrent() || !mounted || (closing && !allowClosing) || !goalHistory || !calibration) return;
     goals = goalsForWorkout({
       history: goalHistory,
       params: calibration.params,
@@ -412,6 +483,7 @@ function renderActive(ctx, workout) {
    * so a field being typed in keeps focus.
    */
   function syncRowsInPlace() {
+    if (!ctx.isCurrent()) return;
     const sectionsEl = ctx.container.querySelector('#exercise-sections');
     if (!sectionsEl) return;
     for (const s of sets) {
@@ -432,6 +504,7 @@ function renderActive(ctx, workout) {
   }
 
   function updateRunningStats() {
+    if (!ctx.isCurrent()) return;
     const exMap = new Map(allExercises.map((e) => [e.id, e]));
     // Muscles in this workout: every exercise's primary muscle in order of
     // first appearance (from every set, completed or not, so a section
@@ -681,7 +754,7 @@ function renderActive(ctx, workout) {
   }
 
   async function maybeShowPRToast(set) {
-    if (!set.completed) return;
+    if (!ctx.isCurrent() || !set.completed) return;
     if ((set.setType || 'working') === 'warmup') return;
     if (!(set.weight > 0) || !(set.reps > 0)) return;
 
@@ -689,6 +762,7 @@ function renderActive(ctx, workout) {
     if (!exercise) return;
 
     const allSets = await getAll('sets');
+    if (!ctx.isCurrent()) return;
     const prior = performedSets(allSets).filter((s) =>
       s.exerciseId === set.exerciseId &&
       s.id !== set.id &&
@@ -719,6 +793,9 @@ function renderActive(ctx, workout) {
   }
 
   function renderSections() {
+    if (!ctx.isCurrent()) return;
+    for (const replan of replans) replan.cancel();
+    replans.clear();
     const exMap = new Map(allExercises.map((e) => [e.id, e]));
     const exerciseIds = [];
     const setsByExercise = new Map();
@@ -768,20 +845,25 @@ function renderActive(ctx, workout) {
       // Typing makes a set the user's own: goals stop moving it, and the sets
       // after it re-plan around the new numbers.
       const replan = debounce(async () => {
-        await refreshGoals();
-        syncRowsInPlace();
-        if (set.completed) updateRunningStats();
+        if (!ctx.isCurrent() || !mounted || closing) return;
+        try {
+          await refreshGoals();
+          if (!ctx.isCurrent()) return;
+          syncRowsInPlace();
+          if (set.completed) updateRunningStats();
+        } catch (err) { ctx.fail(err); }
       }, 200);
+      replans.add(replan);
       weightInput.addEventListener('input', () => {
         set.weight = parseFloat(weightInput.value) || 0;
         delete set.autofill;
-        put('sets', { ...set }).catch((error) => console.error('Set save failed', error));
+        void trackedPut('sets', { ...set });
         replan();
       });
       repsInput.addEventListener('input', () => {
         set.reps = parseInt(repsInput.value, 10) || 0;
         delete set.autofill;
-        put('sets', { ...set }).catch((error) => console.error('Set save failed', error));
+        void trackedPut('sets', { ...set });
         replan();
       });
 
@@ -809,8 +891,10 @@ function renderActive(ctx, workout) {
           delete set.effort;
           if (ratingSetId === set.id) ratingSetId = null;
         }
-        await put('sets', set);
+        await trackedPut('sets', set);
+        if (!ctx.isCurrent()) return;
         await refreshGoals();
+        if (!ctx.isCurrent()) return;
         renderSections();
         updateRunningStats();
         if (!wasCompleted && set.completed) await maybeShowPRToast(set);
@@ -838,8 +922,10 @@ function renderActive(ctx, workout) {
           // already completed (don't rewrite logged work).
           if (!set.completed) set.autofill = true;
           if (!isWorkingSet(set) && ratingSetId === set.id) ratingSetId = null;
-          await put('sets', set);
+          await trackedPut('sets', set);
+          if (!ctx.isCurrent()) return;
           await refreshGoals();
+          if (!ctx.isCurrent()) return;
           renderSections();  // re-render so set numbering updates correctly across the section
         });
       }
@@ -853,9 +939,11 @@ function renderActive(ctx, workout) {
         if (!s) return;
         if (s.effort === btn.dataset.effort) delete s.effort;
         else s.effort = btn.dataset.effort;
-        await put('sets', s);
+        await trackedPut('sets', s);
+        if (!ctx.isCurrent()) return;
         ratingSetId = null;
         await refreshGoals();
+        if (!ctx.isCurrent()) return;
         renderSections();
       });
     }
@@ -863,8 +951,10 @@ function renderActive(ctx, workout) {
     // Wire up add-set and exercise menu
     for (const addBtn of sectionsEl.querySelectorAll('.add-set-btn')) {
       addBtn.addEventListener('click', async () => {
-        await addSet(workout, sets, addBtn.dataset.exerciseId);
-        await reload();
+        await runChange(async () => {
+          await addSet(workout, sets, addBtn.dataset.exerciseId);
+          await reload();
+        });
       });
     }
 
@@ -872,6 +962,7 @@ function renderActive(ctx, workout) {
       menuBtn.addEventListener('click', async () => {
         const eid = menuBtn.dataset.exerciseId;
         if (!(await ui.confirm('Its sets in this workout are removed too.', { title: 'Remove exercise?', ok: 'Remove', danger: true }))) return;
+        if (!ctx.isCurrent()) return;
         await delMany('sets', sets.filter((s) => s.exerciseId === eid).map((s) => s.id));
         await reload();
       });
@@ -883,16 +974,22 @@ function renderActive(ctx, workout) {
       nameBtn.addEventListener('click', () => {
         // Stop the duration timer so it doesn't keep overwriting the nav title.
         if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
-        renderExerciseDetailPage(ctx, nameBtn.dataset.exerciseId, () => ctx.refresh());
+        renderExerciseDetailPage(parent, nameBtn.dataset.exerciseId, () => parent.refresh());
       });
     }
   }
 
-  reload();
+  runChange(reload);
 
-  return () => {
+  const cleanup = () => {
+    mounted = false;
+    ctx.container.inert = false;
     if (timerInterval) clearInterval(timerInterval);
+    for (const replan of replans) replan.cancel();
+    replans.clear();
   };
+  ctx.onDispose(cleanup);
+  return () => ctx.dispose();
 }
 
 function isWorkingSet(set) {
@@ -1142,10 +1239,8 @@ async function addExercisesToWorkout(workout, existingSets, exerciseIds) {
     // set with its own previous weight/reps (and warmup/working type). So if
     // last time you did W1 95×12, W2 135×12, then 3 working sets at 155×10,
     // those 5 sets come pre-populated and you just tweak + check them off.
-    // Rows that were never actually performed (weight or reps still 0) are
-    // skipped, so they don't propagate from workout to workout.
-    const prevSets = (await previousWorkoutSetsForExercise(exerciseId, workout.id))
-      .filter((prev) => (prev.weight || 0) > 0 && (prev.reps || 0) > 0);
+    // Empty rows are skipped; bodyweight sets only need a rep count.
+    const prevSets = await previousWorkoutSetsForExercise(exerciseId, workout.id);
     const template = prevSets.length > 0
       ? prevSets
       : [{ weight: 0, reps: 0, setType: 'working' }];
@@ -1187,21 +1282,24 @@ async function addSet(workout, existingSets, exerciseId) {
     order: (last?.order ?? -1) + 1,
     createdAt: Date.now(),
   };
-  await put('sets', set);
+  await trackedPut('sets', set);
 }
 
-async function finishWorkout(workout, sets) {
-  // Drop unperformed rows: anything not checked off that's missing a weight
-  // or a rep count (e.g. a prefilled 155×0). They'd otherwise be recreated by
+export async function finishWorkout(workout, sets, exercises = null) {
+  exercises ??= await getAll('exercises');
+  const exMap = new Map(exercises.map((e) => [e.id, e]));
+  // Drop unchecked empty rows (e.g. a prefilled 155×0). Bodyweight sets
+  // need reps but no added weight. Empty rows would otherwise be recreated by
   // prefill in every future workout and mask real history in the PREV column.
-  await delMany('sets', sets
-    .filter((s) => !s.completed && ((s.weight || 0) === 0 || (s.reps || 0) === 0))
-    .map((s) => s.id));
+  const unusedIds = sets
+    .filter((s) => !s.completed && !isFilledSet(s, exMap.get(s.exerciseId)))
+    .map((s) => s.id);
+  const finished = { ...workout };
   const now = Date.now();
   // Finishing while paused: the pause runs to the end, so none of it counts.
-  if (isPaused(workout)) endPause(workout, now);
-  workout.endedAt = now;
-  await put('workouts', workout);
+  if (isPaused(finished)) endPause(finished, now);
+  finished.endedAt = now;
+  await finishWorkoutAndSets(finished, unusedIds);
 }
 
 // ----------------- Exercise picker sheet -----------------

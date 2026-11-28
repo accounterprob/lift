@@ -1,6 +1,9 @@
 // Themed replacements for native popups, pickers, tooltips and dialogs (window.ui).
 // Imported first so window.ui exists before any view runs.
 import './ui-kit.js';
+import { createViewContext } from './view-context.js';
+import { initSaveStatus, onSaveStatus, getActiveWorkoutWithSaves as getActiveWorkout } from './save-status.js';
+import { isAppBusy, setWorkoutActive } from './app-busy.js';
 import { openDB } from './db.js';
 import { seedIfNeeded } from './seed.js';
 import { on, showToast, esc } from './utils.js';
@@ -10,6 +13,14 @@ import { runDataMigrationsOnce } from './migrations.js';
 import { renderWorkoutTab } from './views/workout.js';
 import { renderExercisesTab } from './views/exercises.js';
 import { renderProgressTab } from './views/progress.js';
+
+window.liftBusy = isAppBusy;
+initSaveStatus();
+onSaveStatus(() => window.dispatchEvent(new Event('lift:busychange')));
+window.addEventListener('unhandledrejection', (event) => {
+  console.error('Unhandled async failure', event.reason);
+  showToast('Something went wrong. Please try again.');
+});
 
 // iOS PWA standalone mode misreports `visualViewport.height` and `innerHeight`
 // — it leaves a phantom Safari-URL-bar-sized gap at the bottom. The OS-reported
@@ -56,6 +67,7 @@ let currentTab = 'workout';
 let activeBackHandler = null;
 let activeActionHandler = null;
 let teardown = null;
+let viewContext = null;
 
 const ctx = {
   container: viewContent,
@@ -95,6 +107,7 @@ const ctx = {
 };
 
 function teardownCurrent() {
+  viewContext?.dispose();
   if (typeof teardown === 'function') {
     try { teardown(); } catch (e) { console.error(e); }
   }
@@ -116,7 +129,8 @@ function renderTab(tab) {
   viewContent.scrollTop = 0;
 
   try {
-    teardown = TABS[tab].render(ctx);
+    viewContext = createViewContext(ctx);
+    teardown = TABS[tab].render(viewContext);
   } catch (err) {
     console.error('Render failed', err);
     viewContent.innerHTML = `<div class="empty-state"><div class="empty-icon">!</div><h2>Render error</h2><p>${esc(err.message)}</p></div>`;
@@ -178,7 +192,9 @@ navAction.addEventListener('click', () => {
   window.addEventListener('scroll', release, { passive: true, capture: true });
 })();
 
-on('data:changed', () => {
+on('data:changed', async () => {
+  setWorkoutActive(true);
+  setWorkoutActive(!!(await getActiveWorkout()));
   refreshDayTheme();
   renderTab(currentTab);
 });
@@ -205,6 +221,7 @@ async function init() {
     // first paint by the inline bootstrap in index.html (from localStorage).
     // refreshDayTheme then reconciles today's day in the background and caches
     // it for next launch — no green→color flash, no theme read blocking paint.
+    setWorkoutActive(!!(await getActiveWorkout()));
     renderTab('workout');
     refreshDayTheme();
   } catch (err) {

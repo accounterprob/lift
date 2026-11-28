@@ -76,15 +76,24 @@
           });
         }).catch(() => {});
 
-        // The worker skipWaiting()s and claim()s, so a new version takes over
-        // the running page as soon as it installs. Reload once at that moment
-        // so fresh assets show immediately — no more force-quit dance.
-        // (Skipped on first-ever install, when there was no prior controller.)
+        // A new worker can take over now, but reload only after the workout
+        // and its saves are finished. Unknown startup state is busy too.
         let hadController = !!navigator.serviceWorker.controller;
+        let reloadPending = false;
+        const reloadWhenSafe = () => {
+          if (!reloadPending || !window.liftBusy || window.liftBusy()) return;
+          if (document.visibilityState !== 'visible') return;
+          reloadPending = false;
+          location.reload();
+        };
         navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (hadController) location.reload();
+          if (hadController) reloadPending = true;
           hadController = true;
+          reloadWhenSafe();
         });
+        window.addEventListener('lift:busychange', reloadWhenSafe);
+        window.addEventListener('pageshow', reloadWhenSafe);
+        document.addEventListener('visibilitychange', reloadWhenSafe);
       });
     }
   </script>
