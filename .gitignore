@@ -5,6 +5,8 @@
 # Backups belong in iCloud Drive, not a public GitHub repo.
 lift-hevy-import.json
 lift-backup-*.json
+# Life's phone copy and the phone's change files (to-dos, notes: personal).
+life-*.json
 *.csv
 # Health exports (Apple Health / Health Auto Export) and any scratch copy of
 # them. Import these from Files on the device; never check one in.

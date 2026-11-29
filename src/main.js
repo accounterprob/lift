@@ -10,6 +10,7 @@ import { on, showToast, esc } from './utils.js';
 import { setCurrentTab } from './state.js';
 import { refreshDayTheme } from './days.js';
 import { runDataMigrationsOnce } from './migrations.js';
+import { renderHomeTab } from './views/home.js';
 import { renderWorkoutTab } from './views/workout.js';
 import { renderExercisesTab } from './views/exercises.js';
 import { renderProgressTab } from './views/progress.js';
@@ -53,6 +54,7 @@ window.addEventListener('pageshow', syncAppHeight);
 window.visualViewport?.addEventListener('resize', syncAppHeight);
 
 const TABS = {
+  home: { title: 'Home', render: renderHomeTab },
   workout: { title: 'Workout', render: renderWorkoutTab },
   exercises: { title: 'Exercises', render: renderExercisesTab },
   progress: { title: 'Progress', render: renderProgressTab },
@@ -221,8 +223,10 @@ async function init() {
     // first paint by the inline bootstrap in index.html (from localStorage).
     // refreshDayTheme then reconciles today's day in the background and caches
     // it for next launch — no green→color flash, no theme read blocking paint.
-    setWorkoutActive(!!(await getActiveWorkout()));
-    renderTab('workout');
+    // Life opens on Home, except mid-workout: then straight back to the workout.
+    const active = !!(await getActiveWorkout());
+    setWorkoutActive(active);
+    renderTab(active ? 'workout' : 'home');
     refreshDayTheme();
   } catch (err) {
     console.error('Init failed:', err);

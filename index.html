@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Lift" />
+  <meta name="apple-mobile-web-app-title" content="Life" />
 
-  <title>Lift</title>
+  <title>Life</title>
 
   <script>
     // Paint the last training-day accent BEFORE first render, so the app never
@@ -34,14 +34,17 @@
       <button id="nav-back" class="nav-back" hidden aria-label="Back">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
       </button>
-      <h1 id="nav-title" class="nav-title">Workout</h1>
+      <h1 id="nav-title" class="nav-title">Home</h1>
       <button id="nav-action" class="nav-action" hidden></button>
     </header>
 
     <main id="view-content" class="view-content"></main>
 
     <nav id="tab-bar" class="tab-bar" role="tablist">
-      <button class="tab" data-tab="workout" role="tab" aria-selected="true" aria-label="Workout">
+      <button class="tab" data-tab="home" role="tab" aria-selected="true" aria-label="Home">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      </button>
+      <button class="tab" data-tab="workout" role="tab" aria-selected="false" aria-label="Workout">
         <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><rect x="3.6" y="11.04" width="16.8" height="1.92" rx="0.5"/><rect x="1.8" y="8.64" width="1.68" height="6.72" rx="0.5"/><rect x="0.12" y="7.44" width="1.68" height="9.12" rx="0.5"/><rect x="20.52" y="8.64" width="1.68" height="6.72" rx="0.5"/><rect x="22.2" y="7.44" width="1.68" height="9.12" rx="0.5"/></svg>
       </button>
       <button class="tab" data-tab="exercises" role="tab" aria-selected="false" aria-label="Exercises">

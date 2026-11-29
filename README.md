@@ -19,6 +19,17 @@ accounts, servers or subscriptions. Data lives in the phone's browser storage
 - Accent color follows today's rotation day (Chest pink, Legs gold, Back/Bi
   blue).
 
+## Home (Life)
+
+The app installs as **Life**. Its Home tab is a copy of Life's Home on the Mac:
+to-dos (with their Copy for Claude prompts), the owner's own to-do list, notes
+and books. Life on the Mac writes `life-phone.json` into `backups/` (iCloud);
+**Update** picks it. Checking off, adding, hiding or "Nothing to add" are saved
+on the phone and **Send to your Mac** downloads `life-changes-*.json`, which
+Life on the Mac applies (each change once) and then deletes. Both files are
+personal data: gitignored, never committed. Code: `src/views/home.js`,
+`src/life-home.js`.
+
 ## How goals work
 
 **Weight** comes from a model of your history, in [`src/goals.js`](src/goals.js):
@@ -70,12 +81,13 @@ itself once it arrives; the build number shows under the tab bar.
 ```
 index.html, manifest.webmanifest, icons/   app shell and install metadata
 src/main.js        startup, tabs, app height on iOS
+src/life-home.js   Home tab: Life file formats, applying the owner's edits
 src/db.js          IndexedDB access, shared data rules, one-time cleanups
 src/goals.js       goal model, calibration, replay scorecard, suggestions
 src/backup.js      backup/restore (+ validate.js checks, crypto.js for old encrypted files)
 src/seed.js        starter exercises, muscle mapping, iso-lateral detection
 src/days.js        rotation days and their colors
-src/views/         workout.js (active workout), exercises.js, progress.js
+src/views/         home.js (Life's Home), workout.js (active workout), exercises.js, progress.js
 tests/             node --test unit tests
 tools/             smoke/stress checks, backup audit, goal replay
 ```

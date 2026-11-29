@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- X-style mark: white barbell on black, in every mode. The in-app accent
-       changes with the training day, so the icon stays colorless. iOS ignores
-       SVG touch icons — apple-touch-icon.png is the 180px raster of this. -->
-  <rect width="1024" height="1024" rx="220" fill="#000000"/>
-  <g fill="#ffffff" transform="translate(512 512)">
-    <rect x="-280" y="-32" width="560" height="64" rx="12"/>
-    <rect x="-340" y="-112" width="56" height="224" rx="14"/>
-    <rect x="-396" y="-152" width="56" height="304" rx="14"/>
-    <rect x="284" y="-112" width="56" height="224" rx="14"/>
-    <rect x="340" y="-152" width="56" height="304" rx="14"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#000"/><g fill="#fff"><rect x="112" y="112" width="128" height="128" rx="32"/><rect x="272" y="112" width="128" height="128" rx="64"/><rect x="112" y="272" width="128" height="128" rx="64"/><rect x="272" y="272" width="128" height="128" rx="32"/></g></svg>

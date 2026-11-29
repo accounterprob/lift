@@ -76,7 +76,7 @@ assert.equal(esc('<script>"x"</script>'), '&lt;script&gt;&quot;x&quot;&lt;/scrip
 
 const repo = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '');
 const manifest = JSON.parse(readFileSync(`${repo}/manifest.webmanifest`, 'utf8'));
-assert.equal(manifest.name, 'Lift');
+assert.equal(manifest.name, 'Life');
 assert.equal(manifest.display, 'standalone');
 assert.ok(manifest.icons.length >= 1);
 for (const icon of manifest.icons) assert.ok(existsSync(`${repo}/${icon.src.replace(/^\.\//, '')}`));
@@ -91,7 +91,7 @@ for (const asset of assets) {
 }
 
 const index = readFileSync(`${repo}/index.html`, 'utf8');
-assert.equal((index.match(/class="tab"/g) ?? []).length, 3);
+assert.equal((index.match(/class="tab"/g) ?? []).length, 4); // Home, Workout, Exercises, Progress
 assert.doesNotMatch(index, /data-tab="data"/);
 
 console.log('Lift domain smoke tests passed.');

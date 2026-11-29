@@ -1,0 +1,16 @@
+{
+  "kind": "life-phone", "v": 1, "at": "2026-11-29T21:05:00.000Z",
+  "applied": [],
+  "todo": [
+    { "key": "study|study:x:2026-11-29", "tag": "Study", "title": "Study Example 101", "note": "12 points left today · Exam Fri", "copy": "Example study prompt.", "mac": null, "hide": ["study:study:x:2026-11-29"] },
+    { "key": "study|handoff", "tag": "Study", "title": "Clear your example list", "note": "2 to check", "copy": null, "mac": "On your Mac", "hide": ["study:handoff"] },
+    { "key": "money|spend", "tag": "Money", "title": "Add receipts for 2 days", "note": "Sat, Nov 28 and Sun, Nov 29", "copy": "Example spending prompt.", "mac": null, "days": ["2026-11-28", "2026-11-29"], "noneLabel": "Nothing to add", "hide": ["money:spend"] }
+  ],
+  "mine": [{ "id": "m1", "text": "Example task", "done": null }, { "id": "m2", "text": "Example finished task", "done": "2099-01-01" }],
+  "notes": {
+    "study": { "good": [{ "title": "Example strength", "detail": "Example detail with a number, 42." }], "improve": [{ "title": "Example next step", "detail": "Example target." }, { "title": "Second step", "detail": "More detail." }] },
+    "money": { "good": [{ "title": "Example money note", "detail": "" }], "improve": [] },
+    "health": { "good": [], "improve": [] }
+  },
+  "books": [{ "label": "Reading", "value": "Example Book", "note": "40%" }, { "label": "Up next", "value": "Another Example", "note": "" }]
+}

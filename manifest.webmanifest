@@ -1,7 +1,7 @@
 {
-  "name": "Lift",
-  "short_name": "Lift",
-  "description": "A private, offline-first workout tracker.",
+  "name": "Life",
+  "short_name": "Life",
+  "description": "Your to-dos, notes and workouts, private and offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
