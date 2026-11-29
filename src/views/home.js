@@ -34,6 +34,7 @@ function draw(ctx, focusAdd = false) {
   if (!ctx.isCurrent()) return;
   ctx.setTitle('Home');
   ctx.setBack(null);
+  openApp = null;
   const { view, ops } = state();
   const picker = '<input type="file" id="life-file" accept=".json,application/json" hidden>';
   if (!view) {
@@ -93,31 +94,71 @@ function notesBlock(view, key, name) {
   };
   const body = count ? part(good, 'good', 'Doing well') + part(improve, 'improve', 'Work on next') : '<p class="life-none">No notes yet.</p>';
   const toggle = count ? `<button class="life-link" data-notes="${key}" aria-expanded="${full}">${full ? 'Hide notes' : `Read all ${count} ${count === 1 ? 'note' : 'notes'}`}</button>` : '';
-  return `<div class="life-notes">${areaHead(view, key, name)}${body}${toggle}</div>`;
+  return `<div class="life-notes" data-app="${key}">${areaHead(view, key, name)}${body}${toggle}</div>`;
 }
 
 function booksBlock(view) {
   const facts = view.books.length
     ? `<ul class="life-facts">${view.books.map((i) => `<li><b>${esc(i.label)}</b><span>${esc(i.value)}${i.note ? ` · ${esc(i.note)}` : ''}</span></li>`).join('')}</ul>`
     : '<p class="life-none">Nothing yet.</p>';
-  return `<div class="life-notes">${areaHead(view, 'books', 'Books')}${facts}</div>`;
+  return `<div class="life-notes" data-app="books">${areaHead(view, 'books', 'Books')}${facts}</div>`;
 }
 
-const areaHead = (view, key, name) => (view.apps?.[key]?.length
+const areaHead = (view, key, name) => (view.apps?.[key]?.tabs.length
   ? `<button class="life-notes-head life-open" data-app="${key}" aria-label="Open ${name}">${name}${CHEVRON}</button>`
   : `<div class="life-notes-head">${name}</div>`);
 
-// One app's page: the sections that app built on the Mac (stats and rows), read-only.
-function drawApp(ctx, key) {
+// ---------- App pages: one renderer for all four apps (format: src/life-home.js) ----------
+let openApp = null;
+const appTab = {}; // last tab shown per app
+const clampPct = (v) => Math.max(0, Math.min(100, v));
+
+function spark(vals) {
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const pts = vals.map((v, i) => `${((i / (vals.length - 1)) * 100).toFixed(1)},${(26 - ((v - lo) / span) * 24).toFixed(1)}`).join(' ');
+  return `<svg class="life-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+}
+const cardHTML = (c) => `<div class="life-card"><div class="life-card-label">${esc(c.label)}</div>
+  <div class="life-card-value">${esc(c.value)}${c.unit ? `<small>${esc(c.unit)}</small>` : ''}</div>
+  ${c.note ? `<div class="life-card-note ${c.tone}">${esc(c.note)}</div>` : ''}${c.spark.length > 1 ? spark(c.spark) : ''}</div>`;
+
+function chartHTML(ch) {
+  const max = Math.max(...ch.bars.map((b) => b.value), 0) || 1, step = Math.ceil(ch.bars.length / 7);
+  const bars = ch.bars.map((b) => {
+    const total = b.stack.reduce((x, y) => x + y, 0);
+    const parts = b.stack.length && total ? b.stack.map((v) => `<i style="height:${((v / total) * 100).toFixed(1)}%"></i>`).join('') : '<i style="height:100%"></i>';
+    return `<div class="life-bar" style="height:${clampPct((b.value / max) * 100).toFixed(1)}%">${parts}</div>`;
+  }).join('');
+  const labels = ch.bars.map((b, i) => `<span>${i % step === 0 || i === ch.bars.length - 1 ? esc(b.label) : ''}</span>`).join('');
+  const legend = ch.legend.length > 1 ? `<div class="life-legend">${ch.legend.map((l) => `<span><i></i>${esc(l)}</span>`).join('')}</div>` : '';
+  return `<div class="life-chart"><div class="life-bars" aria-hidden="true">${bars}</div><div class="life-bar-labels">${labels}</div>${legend}</div>`;
+}
+
+function rowHTML(r) {
+  const track = r.bar != null ? `<div class="life-track"><i style="width:${r.bar}%"></i>${r.mark != null ? `<b style="left:${r.mark}%"></b>` : ''}</div>` : '';
+  const inner = `<div class="row-main"><div class="row-title">${esc(r.title)}</div>${r.sub ? `<div class="row-subtitle">${esc(r.sub)}</div>` : ''}${track}</div>${r.value ? `<div class="row-trailing ${r.tone}">${esc(r.value)}</div>` : ''}`;
+  if (!r.items.length) return `<div class="list-row life-detail">${inner}</div>`;
+  const items = r.items.map((i) => `<div class="life-item"><div><div>${esc(i.title)}</div>${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</div>${i.value ? `<span>${esc(i.value)}</span>` : ''}</div>`).join('');
+  return `<div class="life-xwrap"><button class="list-row life-detail" data-expand aria-expanded="false">${inner}<span class="life-chev">${CHEVRON}</span></button><div class="life-items">${items}</div></div>`;
+}
+
+const sectionHTML = (s) => `${s.title ? `<div class="section">${esc(s.title)}</div>` : ''}${s.heading ? `<div class="life-sub">${esc(s.heading)}</div>` : ''}${
+  s.cards.length ? `<div class="life-cards">${s.cards.map(cardHTML).join('')}</div>` : ''}${s.chart ? chartHTML(s.chart) : ''}${
+  s.rows.length ? `<div class="list">${s.rows.map(rowHTML).join('')}</div>` : ''}${s.note ? `<p class="life-note">${esc(s.note)}</p>` : ''}`;
+
+// One app's page, read-only: its tabs (like the Mac app's), then that tab's sections.
+function drawApp(ctx, key, tab = appTab[key] || 0) {
   const { view } = state();
   if (!ctx.isCurrent() || !view) return;
+  const page = view.apps?.[key] || { sub: '', tabs: [] };
+  tab = Math.min(tab, Math.max(0, page.tabs.length - 1));
+  openApp = key; appTab[key] = tab;
   ctx.setTitle(NAMES[key] || 'Life');
-  ctx.setBack(() => draw(ctx));
-  const row = (title, sub, value, strong) => `<div class="list-row life-detail"><div class="row-main"><div class="row-title">${esc(title)}</div>${sub ? `<div class="row-subtitle">${esc(sub)}</div>` : ''}</div>${value ? `<div class="row-trailing${strong ? ' life-val' : ''}">${esc(value)}</div>` : ''}</div>`;
-  const body = (view.apps?.[key] || []).map((s) => `${s.title ? `<div class="section">${esc(s.title)}</div>` : ''}${s.heading ? `<div class="life-sub">${esc(s.heading)}</div>` : ''}${
-    s.stats.length || s.rows.length ? `<div class="list">${s.stats.map((x) => row(x.label, x.note, x.value, true)).join('')}${s.rows.map((x) => row(x.title, x.sub, x.value)).join('')}</div>` : ''}${
-    s.note ? `<p class="life-note">${esc(s.note)}</p>` : ''}`).join('');
-  ctx.container.innerHTML = `<div class="life-home life-app">${body || `<div class="empty-state"><h2>Nothing yet</h2><p>Open ${esc(NAMES[key])} in Life on your Mac, then tap Update.</p></div>`}<p class="life-note life-asof">Updated ${esc(relTime(view.at))}</p></div>`;
+  ctx.setBack(() => { openApp = null; draw(ctx); });
+  const tabs = page.tabs.length > 1 ? `<div class="life-tabs" role="tablist">${page.tabs.map((t, i) => `<button class="life-tab" role="tab" data-tab-i="${i}" aria-selected="${i === tab}">${esc(t.label || NAMES[key])}</button>`).join('')}</div>` : '';
+  const body = (page.tabs[tab]?.sections || []).map(sectionHTML).join('')
+    || `<div class="empty-state"><h2>Nothing yet</h2><p>Open ${esc(NAMES[key])} in Life on your Mac, then tap Update.</p></div>`;
+  ctx.container.innerHTML = `<div class="life-home life-app" data-app="${key}">${page.sub ? `<p class="life-app-sub">${esc(page.sub)}</p>` : ''}${tabs}${body}<p class="life-note life-asof">Updated ${esc(relTime(view.at))}</p></div>`;
   ctx.container.scrollTop = 0;
 }
 
@@ -129,6 +170,8 @@ function handleClick(ctx, e) {
   if (d.act === 'update') { pickFile(ctx); return; }
   if (d.act === 'send') { send(ctx); return; }
   if (d.app) { drawApp(ctx, d.app); return; }
+  if (d.tabI != null && openApp) { drawApp(ctx, openApp, +d.tabI); return; }
+  if (d.expand != null) { const open = t.parentElement.classList.toggle('open'); t.setAttribute('aria-expanded', String(open)); return; }
   if (d.notes) { openNotes = openNotes === d.notes ? null : d.notes; draw(ctx); return; }
   if (!view) return;
   if (d.copy != null) { copy(t, view.todo[+d.copy]?.copy); return; }

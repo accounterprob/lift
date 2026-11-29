@@ -23,7 +23,7 @@ accounts, servers or subscriptions. Data lives in the phone's browser storage
 
 The app installs as **Life**. Its Home tab is a copy of Life's Home on the Mac:
 to-dos (with their Copy for Claude prompts), the owner's own to-do list, notes
-and books; tap Study, Money, Health or Books for that app's read-only page. Life on the Mac writes `life-phone.json` into `backups/` (iCloud);
+and books; tap Study, Money, Health or Books for that app's read-only page, with the same tabs as on the Mac. Life on the Mac writes `life-phone.json` into `backups/` (iCloud);
 **Update** picks it. Checking off, adding, hiding or "Nothing to add" are saved
 on the phone and **Send to your Mac** downloads `life-changes-*.json`, which
 Life on the Mac applies (each change once) and then deletes. Both files are

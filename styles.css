@@ -1589,14 +1589,63 @@ body:has(.calc-fab) .toast {
 .life-link { margin-top: 4px; padding: 6px 0; background: none; color: var(--accent); font-size: 14px; font-weight: 700; }
 .life-none { margin: 4px 0 0; font-size: 14px; color: var(--text-secondary); }
 .life-start-btn { max-width: 240px; margin-top: 20px; }
-/* An app's page (tap Study, Money, Health or Books on Home): sections the app built on the Mac. */
-.life-open { display: flex; align-items: center; gap: 4px; padding: 0; background: none; color: var(--text); text-align: left; }
-.life-open svg { width: 16px; height: 16px; color: var(--text-tertiary); }
+/* App pages (tap Study, Money, Health or Books on Home): one renderer for all
+   four, in each app's own color from Life on the Mac. Format: src/life-home.js. */
+.life-notes, .life-app { --app: var(--text); }
+[data-app="study"] { --app: #5b6cf2; } [data-app="money"] { --app: #168447; }
+[data-app="health"] { --app: #e0245e; } [data-app="books"] { --app: #b8860b; }
+@media (prefers-color-scheme: dark) {
+  [data-app="study"] { --app: #8b97ff; } [data-app="money"] { --app: #34d97a; }
+  [data-app="health"] { --app: #f91880; } [data-app="books"] { --app: #ffd166; }
+}
+.life-open { display: flex; align-items: center; gap: 4px; padding: 0; background: none; color: var(--app); text-align: left; }
+.life-open svg { width: 16px; height: 16px; }
+.life-notes-head { color: var(--app); }
+.life-app-sub { margin: 10px 16px 0; font-size: 13px; color: var(--text-secondary); }
+.life-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px 2px; scrollbar-width: none; }
+.life-tabs::-webkit-scrollbar { display: none; }
+.life-tab { flex-shrink: 0; min-height: 34px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 9999px; background: none; color: var(--text); font-size: 14px; font-weight: 700; }
+.life-tab[aria-selected="true"] { background: var(--app); border-color: var(--app); color: #fff; }
 .life-sub { margin: 16px 16px 6px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.life-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 16px 16px; }
+.life-card { min-width: 0; padding: 12px; border: 1px solid var(--separator); border-radius: 16px; }
+.life-card-label { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.life-card-value { margin-top: 2px; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.life-card-value small { margin-left: 3px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.life-card-note { margin-top: 2px; font-size: 12px; color: var(--text-secondary); }
+.life-spark { display: block; width: 100%; height: 28px; margin-top: 8px; }
+.life-spark polyline { fill: none; stroke: var(--app); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.life-chart { margin: 0 16px 16px; }
+.life-bars { display: flex; align-items: flex-end; gap: 2px; height: 140px; border-bottom: 1px solid var(--separator); }
+.life-bar { flex: 1; min-height: 1px; display: flex; flex-direction: column-reverse; overflow: hidden; border-radius: 3px 3px 0 0; }
+.life-bar i, .life-legend i { display: block; background: var(--app); }
+.life-bar i:nth-child(2), .life-legend span:nth-child(2) i { opacity: 0.72; }
+.life-bar i:nth-child(3), .life-legend span:nth-child(3) i { opacity: 0.5; }
+.life-bar i:nth-child(4), .life-legend span:nth-child(4) i { opacity: 0.34; }
+.life-bar i:nth-child(n+5), .life-legend span:nth-child(n+5) i { opacity: 0.2; }
+.life-bar-labels { display: flex; gap: 2px; margin-top: 4px; }
+.life-bar-labels span { flex: 1; min-width: 0; overflow: visible; white-space: nowrap; font-size: 10px; color: var(--text-secondary); }
+.life-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+.life-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.life-legend i { width: 10px; height: 10px; border-radius: 3px; }
 .life-detail { min-height: 48px; padding-top: 10px; padding-bottom: 10px; }
 .life-detail .row-title { font-weight: 600; }
 .life-detail .row-subtitle { overflow-wrap: anywhere; }
-.life-detail .row-trailing { flex-shrink: 0; }
-.life-val { color: var(--text); font-weight: 700; }
+.life-detail .row-trailing { flex-shrink: 0; max-width: 45%; }
+.row-trailing.good { color: var(--green); } .row-trailing.warn { color: var(--orange); } .row-trailing.bad { color: var(--red); }
+.life-track { position: relative; height: 6px; margin-top: 7px; border-radius: 3px; background: var(--field); }
+.life-track i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--app); }
+.life-track b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); }
+.life-xwrap { border-bottom: 1px solid var(--separator); }
+.life-xwrap:last-child { border-bottom: 0; }
+.life-xwrap > .list-row { border-bottom: 0; }
+.life-chev { display: inline-flex; color: var(--text-tertiary); transition: transform 0.15s ease; }
+.life-chev svg { width: 14px; height: 14px; }
+.life-xwrap.open .life-chev { transform: rotate(90deg); }
+.life-items { display: none; padding-bottom: 6px; }
+.life-xwrap.open .life-items { display: block; }
+.life-item { display: flex; justify-content: space-between; gap: 12px; padding: 6px 16px 6px 28px; font-size: 14px; }
+.life-item small { color: var(--text-secondary); }
+.life-item > span { flex-shrink: 0; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .life-note { margin: -8px 16px 16px; font-size: 13px; color: var(--text-secondary); }
 .life-asof { margin: 16px 16px 24px; text-align: center; }

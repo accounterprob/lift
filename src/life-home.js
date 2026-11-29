@@ -35,13 +35,7 @@ export function parseSnapshot(text) {
   }
   const list = (v) => arr(v).filter((i) => i && str(i.title)).map((i) => ({ title: i.title, detail: str(i.detail) }));
   const notes = {};
-  // Each app's detail page: display-ready sections built by that app on the Mac (window.lifePhone there).
-  const sections = (v) => arr(v).filter((s) => s && typeof s === 'object').map((s) => ({
-    title: str(s.title), heading: str(s.heading), note: str(s.note),
-    stats: arr(s.stats).filter((x) => x && str(x.label)).map((x) => ({ label: x.label, value: str(x.value), note: str(x.note) })),
-    rows: arr(s.rows).filter((x) => x && str(x.title)).map((x) => ({ title: x.title, sub: str(x.sub), value: str(x.value) })),
-  })).filter((s) => s.title || s.heading || s.stats.length || s.rows.length);
-  const apps = Object.fromEntries(Object.keys(NAMES).map((k) => [k, sections(doc.apps?.[k])]));
+  const apps = Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(doc.apps?.[k])]));
   for (const [key] of AREAS) notes[key] = { good: list(doc.notes?.[key]?.good), improve: list(doc.notes?.[key]?.improve) };
   return {
     snapshot: {
@@ -58,6 +52,43 @@ export function parseSnapshot(text) {
       apps,
       books: arr(doc.books).filter((i) => i && str(i.label) && str(i.value)).map((i) => ({ label: i.label, value: i.value, note: str(i.note) })),
     },
+  };
+}
+
+// ---------- App pages (one format for all four Mac apps) ----------
+// Each Mac app's window.lifePhone() returns its page, mirroring its tabs on the Mac:
+//   { sub: 'status line', tabs: [{ label: 'Overview', sections: [Section] }] }
+//   Section = { title?, heading?, note?,
+//     cards?: [{ label, value, unit?, note?, tone?, spark?: [numbers] }],      stat cards (the Mac's metric tiles)
+//     chart?: { unit?, legend?: [names], bars: [{ label, value, stack?: [numbers] }] },   bar chart (stacks share the legend)
+//     rows?: [{ title, sub?, value?, tone?, bar?: 0-100, mark?: 0-100, items?: [{ title, sub?, value? }] }] }  list; items expand
+//   tone: good | warn | bad. A plain array of sections (the first version) is one untitled tab.
+const TONES = new Set(['good', 'warn', 'bad']);
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const pct = (v) => (num(v) == null ? null : Math.max(0, Math.min(100, v)));
+const line = (x) => ({ title: x.title, sub: str(x.sub), value: str(x.value) });
+function section(s) {
+  const bars = arr(s.chart?.bars).filter((b) => b && typeof b === 'object').slice(-62);
+  return {
+    title: str(s.title), heading: str(s.heading), note: str(s.note),
+    cards: arr(s.cards ?? s.stats).filter((x) => x && str(x.label)).map((x) => ({
+      label: x.label, value: str(x.value), unit: str(x.unit), note: str(x.note), tone: TONES.has(x.tone) ? x.tone : '',
+      spark: arr(x.spark).map(num).filter((v) => v != null).slice(-120),
+    })),
+    chart: bars.length ? { unit: str(s.chart.unit), legend: arr(s.chart.legend).map(String).slice(0, 6), bars: bars.map((b) => ({ label: str(b.label), value: num(b.value) ?? 0, stack: arr(b.stack).map((v) => Math.max(0, num(v) ?? 0)).slice(0, 6) })) } : null,
+    rows: arr(s.rows).filter((x) => x && str(x.title)).map((x) => ({
+      ...line(x), tone: TONES.has(x.tone) ? x.tone : '', bar: pct(x.bar), mark: pct(x.mark), items: arr(x.items).filter((i) => i && str(i.title)).map(line),
+    })),
+  };
+}
+export function appPage(v) {
+  const tabs = Array.isArray(v) ? [{ label: '', sections: v }] : arr(v?.tabs);
+  return {
+    sub: Array.isArray(v) ? '' : str(v?.sub),
+    tabs: tabs.filter((t) => t && typeof t === 'object').map((t) => ({
+      label: str(t.label),
+      sections: arr(t.sections).filter((s) => s && typeof s === 'object').map(section).filter((s) => s.title || s.heading || s.cards.length || s.chart || s.rows.length),
+    })).filter((t) => t.sections.length),
   };
 }
 

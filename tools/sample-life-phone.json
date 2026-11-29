@@ -101,71 +101,176 @@
   }
  ],
  "apps": {
-  "study": [
-   {
-    "title": "Example 101",
-    "stats": [
-     {
-      "label": "Grade",
-      "value": "A (95.0%)",
-      "note": "projected"
-     },
-     {
-      "label": "Today",
-      "value": "1,200 pts left"
-     },
-     {
-      "label": "Next",
-      "value": "Exam 2",
-      "note": "Fri, 12/4 (in 5 days)"
-     }
-    ],
-    "rows": [
-     {
-      "title": "Exam 2",
-      "sub": "Fri, Dec 4 \u00b7 3,000 of 8,000 pts",
-      "value": "37%"
-     }
-    ]
-   }
-  ],
-  "money": [
-   {
-    "title": "Overview",
-    "stats": [
-     {
-      "label": "Spent this month",
-      "value": "$1,000.00",
-      "note": "$900.00 last month"
-     }
-    ],
-    "note": "Bank data through Nov 27, 2026."
-   },
-   {
-    "title": "Purchases, last 30 days",
-    "heading": "Nov 28, 2026 \u00b7 $12.34",
-    "rows": [
-     {
-      "title": "Example Store",
-      "sub": "Groceries",
-      "value": "$12.34"
-     }
-    ]
-   }
-  ],
-  "health": [
-   {
-    "title": "Food",
-    "heading": "Sat 11/28 \u00b7 1,800 Cal \u00b7 120 g protein",
-    "rows": [
-     {
-      "title": "Lunch",
-      "sub": "Example sandwich, chips",
-      "value": "700 Cal"
-     }
-    ]
-   }
-  ],
+  "study": {
+   "sub": "Today's goal: 2,000 pts across all classes",
+   "tabs": [
+    {
+     "label": "Today",
+     "sections": [
+      {
+       "cards": [
+        {
+         "label": "Today's goal",
+         "value": "2,000 pts"
+        },
+        {
+         "label": "Done so far",
+         "value": "800 pts"
+        }
+       ],
+       "rows": [
+        {
+         "title": "Example 101",
+         "sub": "800 of 2,000 pts",
+         "bar": 40,
+         "value": "1,200 pts left"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Classes",
+     "sections": [
+      {
+       "title": "Example 101",
+       "cards": [
+        {
+         "label": "Grade",
+         "value": "95.0%",
+         "unit": "A",
+         "note": "projected"
+        },
+        {
+         "label": "Next",
+         "value": "Exam 2",
+         "note": "Fri, 12/4 (in 5 days)"
+        }
+       ],
+       "rows": [
+        {
+         "title": "Exam 2",
+         "sub": "Fri, Dec 4 \u00b7 5 days \u00b7 3,000 of 8,000 pts",
+         "value": "37%",
+         "bar": 37,
+         "mark": 80
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "money": {
+   "sub": "Bank data through Nov 27, 2026",
+   "tabs": [
+    {
+     "label": "Overview",
+     "sections": [
+      {
+       "title": "November 2026",
+       "cards": [
+        {
+         "label": "Spent this month",
+         "value": "$1,000.00",
+         "note": "$900.00 last month"
+        },
+        {
+         "label": "Saved",
+         "value": "$200.00",
+         "tone": "good"
+        },
+        {
+         "label": "Net worth",
+         "value": "$5,000.00",
+         "spark": [
+          4000,
+          4200,
+          4500,
+          5000
+         ]
+        }
+       ]
+      },
+      {
+       "title": "Spent by month",
+       "chart": {
+        "unit": "$",
+        "bars": [
+         {
+          "label": "Oct",
+          "value": 900
+         },
+         {
+          "label": "Nov",
+          "value": 1000
+         }
+        ]
+       },
+       "rows": [
+        {
+         "title": "November 2026",
+         "sub": "In $1,200.00 \u00b7 Saved $200.00",
+         "value": "$1,000.00"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "label": "Transactions",
+     "sections": [
+      {
+       "heading": "Nov 28, 2026",
+       "rows": [
+        {
+         "title": "Example Store",
+         "sub": "Card \u00b7 Groceries \u00b7 Matched",
+         "value": "-$12.34",
+         "items": [
+          {
+           "title": "Example item",
+           "sub": "Groceries",
+           "value": "$12.34"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "health": {
+   "sub": "Health data through Nov 28",
+   "tabs": [
+    {
+     "label": "Food",
+     "sections": [
+      {
+       "title": "Calories per day",
+       "chart": {
+        "unit": "Cal",
+        "legend": [
+         "Breakfast",
+         "Lunch"
+        ],
+        "bars": [
+         {
+          "label": "11/28",
+          "value": 1800,
+          "stack": [
+           600,
+           1200
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
   "books": [
    {
     "title": "Reading",
@@ -173,15 +278,6 @@
      {
       "title": "Example Book",
       "sub": "Example Author"
-     }
-    ]
-   },
-   {
-    "title": "Shelves",
-    "stats": [
-     {
-      "label": "Unread",
-      "value": "12"
      }
     ]
    }

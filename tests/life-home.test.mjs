@@ -65,14 +65,21 @@ test('relative time reads naturally', () => {
   assert.equal(localDay(now), '2026-11-29');
 });
 
-test('app pages: sections are kept, junk dropped, missing apps empty', () => {
+test('app pages: tabs, cards, charts and rows are kept; junk dropped; old array form is one tab', () => {
   const s = snap();
-  assert.equal(s.apps.money.length, 2);
-  assert.equal(s.apps.money[1].heading, 'Nov 28, 2026 · $12.34');
-  assert.deepEqual(s.apps.study[0].stats[0], { label: 'Grade', value: 'A (95.0%)', note: 'projected' });
+  assert.deepEqual(s.apps.money.tabs.map((t) => t.label), ['Overview', 'Transactions']);
+  const ov = s.apps.money.tabs[0].sections;
+  assert.equal(ov[0].cards[1].tone, 'good');
+  assert.deepEqual(ov[0].cards[2].spark, [4000, 4200, 4500, 5000]);
+  assert.equal(ov[1].chart.bars.length, 2);
+  assert.deepEqual(s.apps.health.tabs[0].sections[0].chart.bars[0].stack, [600, 1200]);
+  assert.equal(s.apps.study.tabs[1].sections[0].rows[0].mark, 80);
+  assert.equal(s.apps.money.tabs[1].sections[0].rows[0].items[0].value, '$12.34');
+  assert.deepEqual(s.apps.books.tabs.map((t) => t.label), ['']); // array form
   const doc = JSON.parse(SAMPLE);
-  doc.apps = { money: [null, { rows: [{ sub: 'no title' }] }, { title: 'Kept', rows: [{ title: 'x', value: 5 }] }] };
+  doc.apps = { money: { tabs: [{ label: 'X', sections: [null, { rows: [{ sub: 'no title' }] }, { title: 'Kept', rows: [{ title: 'x', value: 5, bar: 140, tone: 'odd' }] }] }, { label: 'Empty', sections: [] }] } };
   const p = parseSnapshot(JSON.stringify(doc)).snapshot;
-  assert.deepEqual(p.apps.money, [{ title: 'Kept', heading: '', note: '', stats: [], rows: [{ title: 'x', sub: '', value: '' }] }]);
-  assert.deepEqual(p.apps.study, []);
+  assert.equal(p.apps.money.tabs.length, 1);
+  assert.deepEqual(p.apps.money.tabs[0].sections[0].rows[0], { title: 'x', sub: '', value: '', tone: '', bar: 100, mark: null, items: [] });
+  assert.deepEqual(p.apps.study, { sub: '', tabs: [] });
 });
