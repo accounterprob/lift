@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseSnapshot, applyOps, pruneOps, changesFile, makeOp, relTime, localDay } from '../src/life-home.js';
+import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay } from '../src/life-home.js';
 
 const SAMPLE = readFileSync(new URL('../tools/sample-life-phone.json', import.meta.url), 'utf8');
 const snap = () => parseSnapshot(SAMPLE).snapshot;
@@ -82,4 +82,18 @@ test('app pages: tabs, cards, charts and rows are kept; junk dropped; old array 
   assert.equal(p.apps.money.tabs.length, 1);
   assert.deepEqual(p.apps.money.tabs[0].sections[0].rows[0], { title: 'x', sub: '', value: '', tone: '', bar: 100, mark: null, items: [] });
   assert.deepEqual(p.apps.study, { sub: '', tabs: [] });
+});
+
+test('a snapshot saved by the first version (app pages as section lists) still loads', () => {
+  const old = { at: '2026-11-29T21:05:00.000Z', applied: [], todo: [], mine: [], notes: {},
+    apps: { money: [{ title: 'Overview', heading: '', note: '', stats: [{ label: 'Spent', value: '$1', note: '' }], rows: [{ title: 'x', sub: '', value: '' }] }], study: undefined } };
+  const s = normalizeStored(old);
+  assert.equal(s.apps.money.tabs.length, 1);
+  assert.equal(s.apps.money.tabs[0].sections[0].cards[0].label, 'Spent');
+  assert.deepEqual(s.apps.study, { sub: '', tabs: [] });
+  assert.ok(applyOps(s, []).apps.health);
+  assert.equal(normalizeStored(null), null);
+  // Already-current snapshots pass through unchanged in substance.
+  const cur = parseSnapshot(SAMPLE).snapshot;
+  assert.deepEqual(normalizeStored(JSON.parse(JSON.stringify(cur))).apps, cur.apps);
 });

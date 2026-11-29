@@ -92,6 +92,13 @@ export function appPage(v) {
   };
 }
 
+/** A snapshot saved by an older version (e.g. app pages as plain section lists) in today's shape. */
+export function normalizeStored(snap) {
+  if (!snap || typeof snap !== 'object') return null;
+  return { ...snap, todo: arr(snap.todo), mine: arr(snap.mine), books: arr(snap.books), applied: arr(snap.applied), notes: snap.notes || {},
+    apps: Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(snap.apps?.[k])])) };
+}
+
 /** What Home shows: the snapshot with every stored op applied on top, in order. */
 export function applyOps(snapshot, ops, today = localDay()) {
   if (!snapshot) return null;

@@ -1,6 +1,6 @@
 import { esc } from '../utils.js';
 import {
-  SNAP_KEY, OPS_KEY, SENT_KEY, AREAS, NAMES, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
+  SNAP_KEY, OPS_KEY, SENT_KEY, AREAS, NAMES, normalizeStored, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
   makeOp, newId, changesFile, relTime, isStale, sentLabel, localDay,
 } from '../life-home.js';
 
@@ -23,7 +23,7 @@ export function renderHomeTab(ctx) {
 }
 
 const state = () => {
-  const snapshot = loadJSON(SNAP_KEY, null);
+  const snapshot = normalizeStored(loadJSON(SNAP_KEY, null)); // may be from an older version
   const ops = loadJSON(OPS_KEY, []);
   return { snapshot, ops, view: applyOps(snapshot, ops) };
 };
@@ -104,7 +104,7 @@ function booksBlock(view) {
   return `<div class="life-notes" data-app="books">${areaHead(view, 'books', 'Books')}${facts}</div>`;
 }
 
-const areaHead = (view, key, name) => (view.apps?.[key]?.tabs.length
+const areaHead = (view, key, name) => (view.apps?.[key]?.tabs?.length
   ? `<button class="life-notes-head life-open" data-app="${key}" aria-label="Open ${name}">${name}${CHEVRON}</button>`
   : `<div class="life-notes-head">${name}</div>`);
 
