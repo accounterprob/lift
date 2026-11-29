@@ -1,23 +1,20 @@
 import { esc } from '../utils.js';
 import {
   SNAP_KEY, OPS_KEY, SENT_KEY, AREAS, NAMES, normalizeStored, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
-  makeOp, newId, changesFile, relTime, isStale, sentLabel, localDay,
+  makeOp, changesFile, relTime, isStale, sentLabel, localDay,
 } from '../life-home.js';
 
-// Life's Home: the Mac's to-dos and notes (from life-phone.json), the owner's own to-dos (edits go back to the
-// Mac with Send), notes per area and Books. Logic and file formats: src/life-home.js.
+// Life's Home: the Mac's to-dos (hiding one or Nothing to add goes back to the Mac with Send), notes per area,
+// Books, and each app's page. Logic and file formats: src/life-home.js.
 let openNotes = null; // one area's notes expanded at a time
 
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export function renderHomeTab(ctx) {
   const root = ctx.container;
   const onClick = (e) => handleClick(ctx, e);
-  const onSubmit = (e) => handleSubmit(ctx, e);
   root.addEventListener('click', onClick);
-  root.addEventListener('submit', onSubmit);
-  ctx.onDispose(() => { root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); });
+  ctx.onDispose(() => root.removeEventListener('click', onClick));
   draw(ctx);
   return () => ctx.dispose();
 }
@@ -30,7 +27,7 @@ const state = () => {
 // A new edit means there's something unsent again (sending everything again is safe: the Mac skips applied ids).
 const addOp = (fields) => { saveJSON(OPS_KEY, [...loadJSON(OPS_KEY, []), makeOp(fields)]); saveJSON(SENT_KEY, null); };
 
-function draw(ctx, focusAdd = false) {
+function draw(ctx) {
   if (!ctx.isCurrent()) return;
   ctx.setTitle('Home');
   ctx.setBack(null);
@@ -46,18 +43,15 @@ function draw(ctx, focusAdd = false) {
   ctx.container.innerHTML = `<div class="life-home">
     <div class="life-status${isStale(view.at) ? ' stale' : ''}"><span>Updated ${esc(relTime(view.at))}</span><button class="life-pill" data-act="update">Update</button></div>
     <div class="section">To do</div>
-    <div class="list life-todo">${todoRows(view)}${mineRows(view)}
-      <form class="list-row life-add" autocomplete="off"><input name="text" type="text" maxlength="200" placeholder="Add a to-do" aria-label="Add a to-do" enterkeyhint="done"><button class="life-pill" type="submit">Add</button></form>
-    </div>
+    <div class="list life-todo">${todoRows(view)}</div>
     ${sendBlock(ops)}
     <div class="section">Notes</div>
     <div class="life-notes-list">${AREAS.map(([key, name]) => notesBlock(view, key, name)).join('')}${booksBlock(view)}</div>
   </div>${picker}`;
-  if (focusAdd) ctx.container.querySelector('.life-add input')?.focus();
 }
 
 function todoRows(view) {
-  if (!view.todo.length && !view.mine.length) return '<div class="life-empty">All caught up.</div>';
+  if (!view.todo.length) return '<div class="life-empty">All caught up.</div>';
   return view.todo.map((r, i) => {
     const main = r.copy ? `<button class="life-pill primary" data-copy="${i}">Copy for Claude</button>` : r.mac ? `<span class="life-mac">${esc(r.mac)}</span>` : '';
     const none = r.noneLabel && r.days.length ? `<button class="life-pill" data-none="${i}">${esc(r.noneLabel)}</button>` : '';
@@ -66,13 +60,6 @@ function todoRows(view) {
       <div class="life-actions">${main}${none}</div></div>
       <button class="life-x" data-hide="${i}" aria-label="Hide ${esc(r.title)}">×</button></div>`;
   }).join('');
-}
-
-function mineRows(view) {
-  return view.mine.map((t) => `<div class="list-row life-mine${t.done ? ' done' : ''}">
-    <button class="life-check" data-check="${esc(t.id)}" aria-pressed="${t.done ? 'true' : 'false'}" aria-label="${t.done ? 'Not done' : 'Done'}: ${esc(t.text)}">${CHECK}</button>
-    <div class="row-main"><div class="row-title">${esc(t.text)}</div></div>
-    <button class="life-x" data-del="${esc(t.id)}" aria-label="Delete ${esc(t.text)}">×</button></div>`).join('');
 }
 
 function sendBlock(ops) {
@@ -177,20 +164,8 @@ function handleClick(ctx, e) {
   if (d.copy != null) { copy(t, view.todo[+d.copy]?.copy); return; }
   if (d.none != null) { const r = view.todo[+d.none]; if (r) addOp({ op: 'nospend', days: r.days }); }
   else if (d.hide != null) { const r = view.todo[+d.hide]; if (r) addOp({ op: 'hide', keys: r.hide.length ? r.hide : [r.key], day: localDay() }); }
-  else if (d.check) { const item = view.mine.find((m) => m.id === d.check); if (item) addOp({ op: 'check', item: item.id, done: item.done ? null : localDay() }); }
-  else if (d.del) addOp({ op: 'del', item: d.del });
   else return;
   draw(ctx);
-}
-
-function handleSubmit(ctx, e) {
-  if (!e.target.matches('.life-add')) return;
-  e.preventDefault();
-  const input = e.target.querySelector('input');
-  const text = input.value.trim().replace(/\s+/g, ' ');
-  if (!text) { input.focus(); return; }
-  addOp({ op: 'add', item: { id: newId('p'), text } });
-  draw(ctx, true);
 }
 
 async function copy(btn, text) {

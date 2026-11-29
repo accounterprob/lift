@@ -43,18 +43,6 @@
    ]
   }
  ],
- "mine": [
-  {
-   "id": "m1",
-   "text": "Example task",
-   "done": null
-  },
-  {
-   "id": "m2",
-   "text": "Example finished task",
-   "done": "2099-01-01"
-  }
- ],
  "notes": {
   "study": {
    "good": [

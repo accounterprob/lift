@@ -22,3 +22,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-11-29 16:32 CT, Opus 5.5:** v76: app pages mirror the Mac apps: tabs (Study: Today, Classes, Exams; Money: Overview, Transactions; Health: Overview, Trends, Food, Records; Books), stat cards with sparklines, bar charts (stacked for meals), rows with progress bars and a pace mark, rows that expand to their items (receipt lines, meal items), each app in its Life color. One format (`appPage` in `src/life-home.js`, documented there) and one renderer for all four; the first version's plain section list still reads as one tab.
 
 **2026-11-29 16:42 CT, Opus 5.5:** v77: fix "Render error" on Home after updating from v75: a phone file saved by the first version (app pages as plain section lists) crashed Home before Update could show. Saved files are now converted to the current shape on load (`normalizeStored` in `src/life-home.js`), with a test.
+
+**2026-11-29 16:47 CT, Opus 5.5:** v78: removed custom to-dos from Home (add field, check-off, delete) and their ops; hide and Nothing to add still go back to the Mac. The phone file no longer needs a `mine` list.

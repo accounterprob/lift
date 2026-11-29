@@ -19,38 +19,22 @@ test('parse accepts a Life file and rejects workout backups and junk', () => {
   assert.match(parseSnapshot(JSON.stringify({ kind: 'life-phone', v: 2, todo: [], mine: [], at: '2026-11-29T00:00:00Z' })).error, /isn't a Life file/);
 });
 
-test('ops apply in order on top of the snapshot', () => {
-  const today = '2026-11-29';
-  const ops = [
-    makeOp({ op: 'add', item: { id: 'p1', text: 'New one' } }),
-    makeOp({ op: 'check', item: 'm1', done: today }),
-    makeOp({ op: 'check', item: 'p1', done: today }),
-    makeOp({ op: 'check', item: 'p1', done: null }),
-    makeOp({ op: 'del', item: 'm2' }),
-    makeOp({ op: 'hide', keys: ['study:handoff'], day: today }),
-    makeOp({ op: 'nospend', days: ['2026-11-28', '2026-11-29'] }),
-  ];
-  const v = applyOps(snap(), ops, today);
-  assert.deepEqual(v.mine.map((t) => [t.id, t.done]), [['m1', today], ['p1', null]]);
+test('hide and Nothing to add apply on top of the snapshot', () => {
+  const v = applyOps(snap(), [makeOp({ op: 'hide', keys: ['study:handoff'], day: '2026-11-29' }), makeOp({ op: 'nospend', days: ['2026-11-28', '2026-11-29'] })]);
   assert.deepEqual(v.todo.map((r) => r.key), ['study|study:x:2026-11-29']);
-  // Partly answered days keep the row.
-  assert.equal(applyOps(snap(), [makeOp({ op: 'nospend', days: ['2026-11-28'] })], today).todo.length, 3);
-});
-
-test('a checked to-do disappears once its day has passed', () => {
-  const v = applyOps(snap(), [makeOp({ op: 'check', item: 'm1', done: '2026-11-28' })], '2026-11-29');
-  assert.deepEqual(v.mine.map((t) => t.id), ['m2']);
+  // Partly answered days keep the row; old custom to-do ops are ignored.
+  assert.equal(applyOps(snap(), [makeOp({ op: 'nospend', days: ['2026-11-28'] }), makeOp({ op: 'del', item: 'm1' })]).todo.length, 3);
 });
 
 test('ops the Mac applied are dropped, the rest kept', () => {
-  const a = makeOp({ op: 'del', item: 'm1' }), b = makeOp({ op: 'del', item: 'm2' });
+  const a = makeOp({ op: 'hide', keys: ['a:1'] }), b = makeOp({ op: 'hide', keys: ['a:2'] });
   assert.notEqual(a.id, b.id);
   assert.deepEqual(pruneOps([a, b], [a.id]), [b]);
 });
 
 test('changes file has the agreed shape and name', () => {
   const now = new Date(2026, 10, 29, 15, 4, 5);
-  const op = makeOp({ op: 'del', item: 'm1' });
+  const op = makeOp({ op: 'hide', keys: ['money:spend'] });
   const { name, doc } = changesFile([op], now);
   assert.equal(name, 'life-changes-20261129-150405.json');
   assert.equal(doc.kind, 'life-changes');
@@ -85,7 +69,7 @@ test('app pages: tabs, cards, charts and rows are kept; junk dropped; old array 
 });
 
 test('a snapshot saved by the first version (app pages as section lists) still loads', () => {
-  const old = { at: '2026-11-29T21:05:00.000Z', applied: [], todo: [], mine: [], notes: {},
+  const old = { at: '2026-11-29T21:05:00.000Z', applied: [], todo: [], mine: [{ id: 'm1', text: 'old' }], notes: {},
     apps: { money: [{ title: 'Overview', heading: '', note: '', stats: [{ label: 'Spent', value: '$1', note: '' }], rows: [{ title: 'x', sub: '', value: '' }] }], study: undefined } };
   const s = normalizeStored(old);
   assert.equal(s.apps.money.tabs.length, 1);

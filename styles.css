@@ -1551,7 +1551,7 @@ body:has(.calc-fab) .toast {
 
 /* ---------- Home (Life) ----------
    A copy of the Mac's Life Home (src/views/home.js): to-dos with their
-   Claude prompts, the owner's own to-dos, notes per area, Books. Same
+   Claude prompts, notes per area, Books. Same
    hairline rows and pills as the rest of the app. */
 .life-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 16px 0; font-size: 14px; color: var(--text-secondary); }
 .life-status.stale span { color: var(--orange); font-weight: 700; }
@@ -1559,19 +1559,13 @@ body:has(.calc-fab) .toast {
 .life-pill.primary { background: var(--inverse-bg); color: var(--inverse-text); border-color: transparent; }
 .life-pill.pressed { opacity: 1; background: var(--press); }
 .life-pill.primary.pressed { opacity: 0.85; background: var(--inverse-bg); }
-.life-row, .life-mine { align-items: flex-start; }
 .life-tag { display: inline-block; margin-bottom: 4px; padding: 1px 8px; border: 1px solid var(--border-strong); border-radius: 9999px; font-size: 12px; font-weight: 700; color: var(--text-secondary); }
 .life-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .life-actions:empty { display: none; }
 .life-mac { font-size: 13px; color: var(--text-tertiary); }
 .life-x { flex-shrink: 0; width: 36px; height: 36px; margin: -6px -8px 0 0; border-radius: 9999px; background: none; color: var(--text-tertiary); font-size: 24px; line-height: 1; }
 .life-x.pressed { opacity: 1; background: var(--press); }
-.life-check { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-top: -1px; border: 2px solid var(--border-strong); border-radius: 9999px; background: none; color: transparent; }
-.life-check svg { width: 16px; height: 16px; }
-.life-mine.done .life-check { background: var(--inverse-bg); border-color: var(--inverse-bg); color: var(--inverse-text); }
-.life-mine.done .row-title { color: var(--text-tertiary); font-weight: 400; text-decoration: line-through; }
-.life-add { align-items: center; }
-.life-add input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 0; border-radius: 9999px; background: var(--field); color: var(--text); font-size: 16px; }
+.life-row { align-items: flex-start; }
 .life-empty { padding: 14px 16px; border-bottom: 1px solid var(--separator); color: var(--text-secondary); }
 .life-send { margin: 0 16px 8px; }
 .life-send p { margin: 8px 0 0; font-size: 13px; color: var(--text-secondary); text-align: center; }

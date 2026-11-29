@@ -1,5 +1,5 @@
 // Life's Home on the phone: a copy of the Mac's Life Home (life-phone.json, picked with Update) plus the owner's
-// edits, kept as ops (add / check / del / hide / nospend) that go back to the Mac in life-changes-*.json.
+// edits, kept as ops (hide / nospend; custom to-dos were removed 2026-11-29) that go back to the Mac in life-changes-*.json.
 // Every op has an id; the Mac lists the ids it applied in the next life-phone.json and the phone drops them.
 // The Mac side is Life's app/home.js (syncPhone). No personal content lives in this repo: it all comes from the file.
 
@@ -30,7 +30,7 @@ export function parseSnapshot(text) {
   if (doc && (Array.isArray(doc.workouts) || Array.isArray(doc.sets) || Array.isArray(doc.exercises))) {
     return { error: "That's a workout backup. Pick life-phone.json." };
   }
-  if (!doc || doc.kind !== 'life-phone' || doc.v !== 1 || !Array.isArray(doc.todo) || !Array.isArray(doc.mine) || Number.isNaN(Date.parse(doc.at))) {
+  if (!doc || doc.kind !== 'life-phone' || doc.v !== 1 || !Array.isArray(doc.todo) || Number.isNaN(Date.parse(doc.at))) {
     return { error: "That isn't a Life file. Pick life-phone.json." };
   }
   const list = (v) => arr(v).filter((i) => i && str(i.title)).map((i) => ({ title: i.title, detail: str(i.detail) }));
@@ -47,7 +47,6 @@ export function parseSnapshot(text) {
         days: arr(r.days).filter((d) => DAY.test(d)), noneLabel: str(r.noneLabel) || null,
         hide: arr(r.hide).map(String),
       })),
-      mine: doc.mine.filter((t) => t && str(t.id) && str(t.text)).map((t) => ({ id: t.id, text: t.text, done: DAY.test(t.done) ? t.done : null })),
       notes,
       apps,
       books: arr(doc.books).filter((i) => i && str(i.label) && str(i.value)).map((i) => ({ label: i.label, value: i.value, note: str(i.note) })),
@@ -95,28 +94,20 @@ export function appPage(v) {
 /** A snapshot saved by an older version (e.g. app pages as plain section lists) in today's shape. */
 export function normalizeStored(snap) {
   if (!snap || typeof snap !== 'object') return null;
-  return { ...snap, todo: arr(snap.todo), mine: arr(snap.mine), books: arr(snap.books), applied: arr(snap.applied), notes: snap.notes || {},
+  return { ...snap, todo: arr(snap.todo), books: arr(snap.books), applied: arr(snap.applied), notes: snap.notes || {},
     apps: Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(snap.apps?.[k])])) };
 }
 
-/** What Home shows: the snapshot with every stored op applied on top, in order. */
-export function applyOps(snapshot, ops, today = localDay()) {
+/** What Home shows: the snapshot with the owner's stored edits (hide, Nothing to add) applied on top. */
+export function applyOps(snapshot, ops) {
   if (!snapshot) return null;
-  let mine = snapshot.mine.map((t) => ({ ...t }));
   const hidden = new Set();
   const marked = new Set();
   for (const o of arr(ops)) {
-    if (o.op === 'add' && o.item?.id && !mine.some((t) => t.id === o.item.id)) mine.push({ id: o.item.id, text: o.item.text, done: null });
-    else if (o.op === 'check') mine = mine.map((t) => (t.id === o.item ? { ...t, done: o.done || null } : t));
-    else if (o.op === 'del') mine = mine.filter((t) => t.id !== o.item);
-    else if (o.op === 'hide') arr(o.keys).forEach((k) => hidden.add(k));
+    if (o.op === 'hide') arr(o.keys).forEach((k) => hidden.add(k));
     else if (o.op === 'nospend') arr(o.days).forEach((d) => marked.add(d));
   }
-  return {
-    ...snapshot,
-    todo: snapshot.todo.filter((r) => !r.hide.some((k) => hidden.has(k)) && !(r.days.length && r.days.every((d) => marked.has(d)))),
-    mine: mine.filter((t) => !t.done || t.done >= today), // a checked to-do stays until its day ends
-  };
+  return { ...snapshot, todo: snapshot.todo.filter((r) => !r.hide.some((k) => hidden.has(k)) && !(r.days.length && r.days.every((d) => marked.has(d)))) };
 }
 
 /** Drop ops the Mac already merged. */
