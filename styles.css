@@ -1589,3 +1589,14 @@ body:has(.calc-fab) .toast {
 .life-link { margin-top: 4px; padding: 6px 0; background: none; color: var(--accent); font-size: 14px; font-weight: 700; }
 .life-none { margin: 4px 0 0; font-size: 14px; color: var(--text-secondary); }
 .life-start-btn { max-width: 240px; margin-top: 20px; }
+/* An app's page (tap Study, Money, Health or Books on Home): sections the app built on the Mac. */
+.life-open { display: flex; align-items: center; gap: 4px; padding: 0; background: none; color: var(--text); text-align: left; }
+.life-open svg { width: 16px; height: 16px; color: var(--text-tertiary); }
+.life-sub { margin: 16px 16px 6px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.life-detail { min-height: 48px; padding-top: 10px; padding-bottom: 10px; }
+.life-detail .row-title { font-weight: 600; }
+.life-detail .row-subtitle { overflow-wrap: anywhere; }
+.life-detail .row-trailing { flex-shrink: 0; }
+.life-val { color: var(--text); font-weight: 700; }
+.life-note { margin: -8px 16px 16px; font-size: 13px; color: var(--text-secondary); }
+.life-asof { margin: 16px 16px 24px; text-align: center; }

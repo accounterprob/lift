@@ -1,16 +1,190 @@
 {
-  "kind": "life-phone", "v": 1, "at": "2026-11-29T21:05:00.000Z",
-  "applied": [],
-  "todo": [
-    { "key": "study|study:x:2026-11-29", "tag": "Study", "title": "Study Example 101", "note": "12 points left today · Exam Fri", "copy": "Example study prompt.", "mac": null, "hide": ["study:study:x:2026-11-29"] },
-    { "key": "study|handoff", "tag": "Study", "title": "Clear your example list", "note": "2 to check", "copy": null, "mac": "On your Mac", "hide": ["study:handoff"] },
-    { "key": "money|spend", "tag": "Money", "title": "Add receipts for 2 days", "note": "Sat, Nov 28 and Sun, Nov 29", "copy": "Example spending prompt.", "mac": null, "days": ["2026-11-28", "2026-11-29"], "noneLabel": "Nothing to add", "hide": ["money:spend"] }
-  ],
-  "mine": [{ "id": "m1", "text": "Example task", "done": null }, { "id": "m2", "text": "Example finished task", "done": "2099-01-01" }],
-  "notes": {
-    "study": { "good": [{ "title": "Example strength", "detail": "Example detail with a number, 42." }], "improve": [{ "title": "Example next step", "detail": "Example target." }, { "title": "Second step", "detail": "More detail." }] },
-    "money": { "good": [{ "title": "Example money note", "detail": "" }], "improve": [] },
-    "health": { "good": [], "improve": [] }
+ "kind": "life-phone",
+ "v": 1,
+ "at": "2026-11-29T21:05:00.000Z",
+ "applied": [],
+ "todo": [
+  {
+   "key": "study|study:x:2026-11-29",
+   "tag": "Study",
+   "title": "Study Example 101",
+   "note": "12 points left today \u00b7 Exam Fri",
+   "copy": "Example study prompt.",
+   "mac": null,
+   "hide": [
+    "study:study:x:2026-11-29"
+   ]
   },
-  "books": [{ "label": "Reading", "value": "Example Book", "note": "40%" }, { "label": "Up next", "value": "Another Example", "note": "" }]
+  {
+   "key": "study|handoff",
+   "tag": "Study",
+   "title": "Clear your example list",
+   "note": "2 to check",
+   "copy": null,
+   "mac": "On your Mac",
+   "hide": [
+    "study:handoff"
+   ]
+  },
+  {
+   "key": "money|spend",
+   "tag": "Money",
+   "title": "Add receipts for 2 days",
+   "note": "Sat, Nov 28 and Sun, Nov 29",
+   "copy": "Example spending prompt.",
+   "mac": null,
+   "days": [
+    "2026-11-28",
+    "2026-11-29"
+   ],
+   "noneLabel": "Nothing to add",
+   "hide": [
+    "money:spend"
+   ]
+  }
+ ],
+ "mine": [
+  {
+   "id": "m1",
+   "text": "Example task",
+   "done": null
+  },
+  {
+   "id": "m2",
+   "text": "Example finished task",
+   "done": "2099-01-01"
+  }
+ ],
+ "notes": {
+  "study": {
+   "good": [
+    {
+     "title": "Example strength",
+     "detail": "Example detail with a number, 42."
+    }
+   ],
+   "improve": [
+    {
+     "title": "Example next step",
+     "detail": "Example target."
+    },
+    {
+     "title": "Second step",
+     "detail": "More detail."
+    }
+   ]
+  },
+  "money": {
+   "good": [
+    {
+     "title": "Example money note",
+     "detail": ""
+    }
+   ],
+   "improve": []
+  },
+  "health": {
+   "good": [],
+   "improve": []
+  }
+ },
+ "books": [
+  {
+   "label": "Reading",
+   "value": "Example Book",
+   "note": "40%"
+  },
+  {
+   "label": "Up next",
+   "value": "Another Example",
+   "note": ""
+  }
+ ],
+ "apps": {
+  "study": [
+   {
+    "title": "Example 101",
+    "stats": [
+     {
+      "label": "Grade",
+      "value": "A (95.0%)",
+      "note": "projected"
+     },
+     {
+      "label": "Today",
+      "value": "1,200 pts left"
+     },
+     {
+      "label": "Next",
+      "value": "Exam 2",
+      "note": "Fri, 12/4 (in 5 days)"
+     }
+    ],
+    "rows": [
+     {
+      "title": "Exam 2",
+      "sub": "Fri, Dec 4 \u00b7 3,000 of 8,000 pts",
+      "value": "37%"
+     }
+    ]
+   }
+  ],
+  "money": [
+   {
+    "title": "Overview",
+    "stats": [
+     {
+      "label": "Spent this month",
+      "value": "$1,000.00",
+      "note": "$900.00 last month"
+     }
+    ],
+    "note": "Bank data through Nov 27, 2026."
+   },
+   {
+    "title": "Purchases, last 30 days",
+    "heading": "Nov 28, 2026 \u00b7 $12.34",
+    "rows": [
+     {
+      "title": "Example Store",
+      "sub": "Groceries",
+      "value": "$12.34"
+     }
+    ]
+   }
+  ],
+  "health": [
+   {
+    "title": "Food",
+    "heading": "Sat 11/28 \u00b7 1,800 Cal \u00b7 120 g protein",
+    "rows": [
+     {
+      "title": "Lunch",
+      "sub": "Example sandwich, chips",
+      "value": "700 Cal"
+     }
+    ]
+   }
+  ],
+  "books": [
+   {
+    "title": "Reading",
+    "rows": [
+     {
+      "title": "Example Book",
+      "sub": "Example Author"
+     }
+    ]
+   },
+   {
+    "title": "Shelves",
+    "stats": [
+     {
+      "label": "Unread",
+      "value": "12"
+     }
+    ]
+   }
+  ]
+ }
 }

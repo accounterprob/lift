@@ -64,3 +64,15 @@ test('relative time reads naturally', () => {
   assert.match(relTime(new Date(2026, 10, 28, 21, 14).toISOString(), now), /^Yesterday 9:14/);
   assert.equal(localDay(now), '2026-11-29');
 });
+
+test('app pages: sections are kept, junk dropped, missing apps empty', () => {
+  const s = snap();
+  assert.equal(s.apps.money.length, 2);
+  assert.equal(s.apps.money[1].heading, 'Nov 28, 2026 · $12.34');
+  assert.deepEqual(s.apps.study[0].stats[0], { label: 'Grade', value: 'A (95.0%)', note: 'projected' });
+  const doc = JSON.parse(SAMPLE);
+  doc.apps = { money: [null, { rows: [{ sub: 'no title' }] }, { title: 'Kept', rows: [{ title: 'x', value: 5 }] }] };
+  const p = parseSnapshot(JSON.stringify(doc)).snapshot;
+  assert.deepEqual(p.apps.money, [{ title: 'Kept', heading: '', note: '', stats: [], rows: [{ title: 'x', sub: '', value: '' }] }]);
+  assert.deepEqual(p.apps.study, []);
+});

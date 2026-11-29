@@ -1,6 +1,6 @@
 import { esc } from '../utils.js';
 import {
-  SNAP_KEY, OPS_KEY, SENT_KEY, AREAS, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
+  SNAP_KEY, OPS_KEY, SENT_KEY, AREAS, NAMES, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
   makeOp, newId, changesFile, relTime, isStale, sentLabel, localDay,
 } from '../life-home.js';
 
@@ -8,6 +8,7 @@ import {
 // Mac with Send), notes per area and Books. Logic and file formats: src/life-home.js.
 let openNotes = null; // one area's notes expanded at a time
 
+const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export function renderHomeTab(ctx) {
@@ -32,6 +33,7 @@ const addOp = (fields) => { saveJSON(OPS_KEY, [...loadJSON(OPS_KEY, []), makeOp(
 function draw(ctx, focusAdd = false) {
   if (!ctx.isCurrent()) return;
   ctx.setTitle('Home');
+  ctx.setBack(null);
   const { view, ops } = state();
   const picker = '<input type="file" id="life-file" accept=".json,application/json" hidden>';
   if (!view) {
@@ -91,14 +93,32 @@ function notesBlock(view, key, name) {
   };
   const body = count ? part(good, 'good', 'Doing well') + part(improve, 'improve', 'Work on next') : '<p class="life-none">No notes yet.</p>';
   const toggle = count ? `<button class="life-link" data-notes="${key}" aria-expanded="${full}">${full ? 'Hide notes' : `Read all ${count} ${count === 1 ? 'note' : 'notes'}`}</button>` : '';
-  return `<div class="life-notes"><div class="life-notes-head">${name}</div>${body}${toggle}</div>`;
+  return `<div class="life-notes">${areaHead(view, key, name)}${body}${toggle}</div>`;
 }
 
 function booksBlock(view) {
   const facts = view.books.length
     ? `<ul class="life-facts">${view.books.map((i) => `<li><b>${esc(i.label)}</b><span>${esc(i.value)}${i.note ? ` · ${esc(i.note)}` : ''}</span></li>`).join('')}</ul>`
     : '<p class="life-none">Nothing yet.</p>';
-  return `<div class="life-notes"><div class="life-notes-head">Books</div>${facts}</div>`;
+  return `<div class="life-notes">${areaHead(view, 'books', 'Books')}${facts}</div>`;
+}
+
+const areaHead = (view, key, name) => (view.apps?.[key]?.length
+  ? `<button class="life-notes-head life-open" data-app="${key}" aria-label="Open ${name}">${name}${CHEVRON}</button>`
+  : `<div class="life-notes-head">${name}</div>`);
+
+// One app's page: the sections that app built on the Mac (stats and rows), read-only.
+function drawApp(ctx, key) {
+  const { view } = state();
+  if (!ctx.isCurrent() || !view) return;
+  ctx.setTitle(NAMES[key] || 'Life');
+  ctx.setBack(() => draw(ctx));
+  const row = (title, sub, value, strong) => `<div class="list-row life-detail"><div class="row-main"><div class="row-title">${esc(title)}</div>${sub ? `<div class="row-subtitle">${esc(sub)}</div>` : ''}</div>${value ? `<div class="row-trailing${strong ? ' life-val' : ''}">${esc(value)}</div>` : ''}</div>`;
+  const body = (view.apps?.[key] || []).map((s) => `${s.title ? `<div class="section">${esc(s.title)}</div>` : ''}${s.heading ? `<div class="life-sub">${esc(s.heading)}</div>` : ''}${
+    s.stats.length || s.rows.length ? `<div class="list">${s.stats.map((x) => row(x.label, x.note, x.value, true)).join('')}${s.rows.map((x) => row(x.title, x.sub, x.value)).join('')}</div>` : ''}${
+    s.note ? `<p class="life-note">${esc(s.note)}</p>` : ''}`).join('');
+  ctx.container.innerHTML = `<div class="life-home life-app">${body || `<div class="empty-state"><h2>Nothing yet</h2><p>Open ${esc(NAMES[key])} in Life on your Mac, then tap Update.</p></div>`}<p class="life-note life-asof">Updated ${esc(relTime(view.at))}</p></div>`;
+  ctx.container.scrollTop = 0;
 }
 
 function handleClick(ctx, e) {
@@ -108,6 +128,7 @@ function handleClick(ctx, e) {
   const d = t.dataset;
   if (d.act === 'update') { pickFile(ctx); return; }
   if (d.act === 'send') { send(ctx); return; }
+  if (d.app) { drawApp(ctx, d.app); return; }
   if (d.notes) { openNotes = openNotes === d.notes ? null : d.notes; draw(ctx); return; }
   if (!view) return;
   if (d.copy != null) { copy(t, view.todo[+d.copy]?.copy); return; }
