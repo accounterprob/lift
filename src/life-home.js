@@ -33,7 +33,7 @@ export function parseSnapshot(text) {
   if (!doc || doc.kind !== 'life-phone' || doc.v !== 1 || !Array.isArray(doc.todo) || Number.isNaN(Date.parse(doc.at))) {
     return { error: "That isn't a Life file. Pick life-phone.json." };
   }
-  const list = (v) => arr(v).filter((i) => i && str(i.title)).map((i) => ({ title: i.title, detail: str(i.detail) }));
+  const list = (v) => arr(v).filter((i) => i && str(i.title)).map((i) => ({ title: i.title, short: str(i.short), detail: str(i.detail) }));
   const notes = {};
   const apps = Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(doc.apps?.[k])]));
   for (const [key] of AREAS) notes[key] = { good: list(doc.notes?.[key]?.good), improve: list(doc.notes?.[key]?.improve) };

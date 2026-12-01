@@ -6,7 +6,6 @@ import {
 
 // Life's Home: the Mac's to-dos (hiding one or Nothing to add goes back to the Mac with Send), notes per area,
 // Books, and each app's page. Logic and file formats: src/life-home.js.
-let openNotes = null; // one area's notes expanded at a time
 
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -71,17 +70,13 @@ function sendBlock(ops) {
   return `<div class="life-send"><button class="btn-secondary" data-act="send">${esc(label)}</button><p>${hint}</p></div>`;
 }
 
+// Every note shows, title + its one-line short; no Read all toggle (Colin, 2026-11-30: he never opened them).
 function notesBlock(view, key, name) {
   const { good, improve } = view.notes[key] || { good: [], improve: [] };
-  const count = good.length + improve.length;
-  const full = openNotes === key;
-  const part = (list, cls, label) => {
-    const shown = full ? list : list.slice(0, 1);
-    return shown.length ? `<h4 class="${cls}">${label}</h4><ul>${shown.map((i) => `<li><b>${esc(i.title)}</b>${full && i.detail ? `<span>${esc(i.detail)}</span>` : ''}</li>`).join('')}</ul>` : '';
-  };
-  const body = count ? part(good, 'good', 'Doing well') + part(improve, 'improve', 'Work on next') : '<p class="life-none">No notes yet.</p>';
-  const toggle = count ? `<button class="life-link" data-notes="${key}" aria-expanded="${full}">${full ? 'Hide notes' : `Read all ${count} ${count === 1 ? 'note' : 'notes'}`}</button>` : '';
-  return `<div class="life-notes" data-app="${key}">${areaHead(view, key, name)}${body}${toggle}</div>`;
+  const line = (i) => (i.short || i.detail) ? `<span>${esc(i.short || i.detail)}</span>` : '';
+  const part = (list, cls, label) => (list.length ? `<h4 class="${cls}">${label}</h4><ul>${list.map((i) => `<li><b>${esc(i.title)}</b>${line(i)}</li>`).join('')}</ul>` : '');
+  const body = good.length + improve.length ? part(good, 'good', 'Doing well') + part(improve, 'improve', 'Work on next') : '<p class="life-none">No notes yet.</p>';
+  return `<div class="life-notes" data-app="${key}">${areaHead(view, key, name)}${body}</div>`;
 }
 
 // Books: just its heading, which opens the Books page; no Reading / Up next (only needed when switching books).
@@ -157,7 +152,6 @@ function handleClick(ctx, e) {
   if (d.app) { drawApp(ctx, d.app); return; }
   if (d.tabI != null && openApp) { drawApp(ctx, openApp, +d.tabI); return; }
   if (d.expand != null) { const open = t.parentElement.classList.toggle('open'); t.setAttribute('aria-expanded', String(open)); return; }
-  if (d.notes) { openNotes = openNotes === d.notes ? null : d.notes; draw(ctx); return; }
   if (!view) return;
   if (d.copy != null) { copy(t, view.todo[+d.copy]?.copy); return; }
   if (d.none != null) { const r = view.todo[+d.none]; if (r) addOp({ op: 'nospend', days: r.days }); }

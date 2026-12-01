@@ -30,3 +30,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-11-30 19:28 CT, Opus 5.5:** v81. Suggested rows: "Not for me" text replaced by a round three-dot options button (same style as the exercise × button). The options sheet adds **Not today** (hides it for this workout only, saved as `workout.skipSuggest`), and each choice gets a one-line explanation. Any dismissal re-ranks the list so the next-best pick fills the slot.
 
 **2026-11-30 19:42 CT, Opus 5.5:** Home tab: the Books card is now just its heading (opens Books); Reading / Up next removed (Colin: only needed when switching books). v82.
+
+**2026-11-30 19:45 CT, Opus 5.5:** Home tab shows every note (title + one-line short), no Read all toggle; parser keeps the new `short` field. v83.
