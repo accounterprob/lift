@@ -28,3 +28,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-11-30 19:21 CT, Opus 5.5 (code by Codex gpt-6-astra, reviewed):** v79. Gyms (pill on the active workout; new workouts take the last gym), per-gym machine max weight in Edit Exercise (goals and warm-ups stay under it; at the cap the goal adds a rep), smarter Suggested list (compounds first, core last and at most every 72 h, per-muscle session set targets for bodybuilding volume, one New library exercise as an extra row, "Not for me": never or not at this gym). Backup format v5 adds `prefs` (gyms, library dismissals); older backups still restore.
 
 **2026-11-30 19:28 CT, Opus 5.5:** v81. Suggested rows: "Not for me" text replaced by a round three-dot options button (same style as the exercise × button). The options sheet adds **Not today** (hides it for this workout only, saved as `workout.skipSuggest`), and each choice gets a one-line explanation. Any dismissal re-ranks the list so the next-best pick fills the slot.
+
+**2026-11-30 19:42 CT, Opus 5.5:** Home tab: the Books card is now just its heading (opens Books); Reading / Up next removed (Colin: only needed when switching books). v82.

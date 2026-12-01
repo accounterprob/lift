@@ -84,11 +84,9 @@ function notesBlock(view, key, name) {
   return `<div class="life-notes" data-app="${key}">${areaHead(view, key, name)}${body}${toggle}</div>`;
 }
 
+// Books: just its heading, which opens the Books page; no Reading / Up next (only needed when switching books).
 function booksBlock(view) {
-  const facts = view.books.length
-    ? `<ul class="life-facts">${view.books.map((i) => `<li><b>${esc(i.label)}</b><span>${esc(i.value)}${i.note ? ` · ${esc(i.note)}` : ''}</span></li>`).join('')}</ul>`
-    : '<p class="life-none">Nothing yet.</p>';
-  return `<div class="life-notes" data-app="books">${areaHead(view, 'books', 'Books')}${facts}</div>`;
+  return `<div class="life-notes" data-app="books">${areaHead(view, 'books', 'Books')}</div>`;
 }
 
 const areaHead = (view, key, name) => (view.apps?.[key]?.tabs?.length
