@@ -7,7 +7,7 @@ export const SNAP_KEY = 'lifehome.snapshot';
 export const OPS_KEY = 'lifehome.ops';
 export const SENT_KEY = 'lifehome.sentAt';
 export const AREAS = [['study', 'Study'], ['money', 'Money'], ['health', 'Health']];
-export const NAMES = { study: 'Study', money: 'Money', health: 'Health', books: 'Books' };
+export const NAMES = { study: 'Study', money: 'Money', health: 'Health', books: 'Books', career: 'Career' };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const str = (v) => (typeof v === 'string' ? v : '');
@@ -54,7 +54,7 @@ export function parseSnapshot(text) {
   };
 }
 
-// ---------- App pages (one format for all four Mac apps) ----------
+// ---------- App pages (one format for every Mac app) ----------
 // Each Mac app's window.lifePhone() returns its page, mirroring its tabs on the Mac:
 //   { sub: 'status line', tabs: [{ label: 'Overview', sections: [Section] }] }
 //   Section = { title?, heading?, note?,

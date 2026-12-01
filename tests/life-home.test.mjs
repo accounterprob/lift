@@ -98,3 +98,11 @@ test('check marks on app page rows: parsed, applied from ops (latest tap wins), 
   assert.deepEqual([v[0].check.done, v[0].value, v[1].check.done, v[1].value, v[1].tone], [false, '', true, 'Done', 'good']);
   assert.equal(applyOps(s, []).apps.books.tabs[0].sections[0].rows[1].value, 'Next');
 });
+
+test('the Career page comes through like the other apps', () => {
+  const doc = JSON.parse(SAMPLE);
+  doc.apps = { career: { sub: 'Updated', tabs: [{ label: 'People', sections: [{ title: 'Firm', rows: [{ title: 'A person', sub: 'Role', items: [{ title: 'a@b.c', sub: 'Email' }] }] }] }] } };
+  const s = parseSnapshot(JSON.stringify(doc)).snapshot;
+  assert.equal(s.apps.career.tabs[0].sections[0].rows[0].items[0].title, 'a@b.c');
+  assert.deepEqual(s.apps.books.tabs, []);
+});

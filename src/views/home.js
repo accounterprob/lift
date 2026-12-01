@@ -45,7 +45,7 @@ function draw(ctx) {
     <div class="list life-todo">${todoRows(view)}</div>
     ${sendBlock(ops)}
     <div class="section">Notes</div>
-    <div class="life-notes-list">${AREAS.map(([key, name]) => notesBlock(view, key, name)).join('')}${booksBlock(view)}</div>
+    <div class="life-notes-list">${AREAS.map(([key, name]) => notesBlock(view, key, name)).join('')}${headBlock(view, 'career')}${headBlock(view, 'books')}</div>
   </div>${picker}`;
 }
 
@@ -79,16 +79,17 @@ function notesBlock(view, key, name) {
   return `<div class="life-notes" data-app="${key}">${areaHead(view, key, name)}${body}</div>`;
 }
 
-// Books: just its heading, which opens the Books page; no Reading / Up next (only needed when switching books).
-function booksBlock(view) {
-  return `<div class="life-notes" data-app="books">${areaHead(view, 'books', 'Books')}</div>`;
+// Books and Career: just a heading that opens the app's page (no Life notes). Books: Reading / Up next only matter
+// when switching books; Career added 2026-12-01.
+function headBlock(view, key) {
+  return `<div class="life-notes" data-app="${key}">${areaHead(view, key, NAMES[key])}</div>`;
 }
 
 const areaHead = (view, key, name) => (view.apps?.[key]?.tabs?.length
   ? `<button class="life-notes-head life-open" data-app="${key}" aria-label="Open ${name}">${name}${CHEVRON}</button>`
   : `<div class="life-notes-head">${name}</div>`);
 
-// ---------- App pages: one renderer for all four apps (format: src/life-home.js) ----------
+// ---------- App pages: one renderer for every app (format: src/life-home.js) ----------
 let openApp = null;
 const appTab = {}; // last tab shown per app
 const clampPct = (v) => Math.max(0, Math.min(100, v));
