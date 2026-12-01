@@ -60,7 +60,9 @@ export function parseSnapshot(text) {
 //   Section = { title?, heading?, note?,
 //     cards?: [{ label, value, unit?, note?, tone?, spark?: [numbers] }],      stat cards (the Mac's metric tiles)
 //     chart?: { unit?, legend?: [names], bars: [{ label, value, stack?: [numbers] }] },   bar chart (stacks share the legend)
-//     rows?: [{ title, sub?, value?, tone?, bar?: 0-100, mark?: 0-100, items?: [{ title, sub?, value? }] }] }  list; items expand
+//     rows?: [{ title, sub?, value?, tone?, bar?: 0-100, mark?: 0-100, items?: [{ title, sub?, value? }],  list; items expand
+//              check?: { app, key, done } }] }   a check mark the owner can tap: becomes op 'check' {app, key, done},
+//              which the Mac hands to that app's window.lifeCheck(key, done) (e.g. Books' study sessions)
 //   tone: good | warn | bad. A plain array of sections (the first version) is one untitled tab.
 const TONES = new Set(['good', 'warn', 'bad']);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -77,6 +79,7 @@ function section(s) {
     chart: bars.length ? { unit: str(s.chart.unit), legend: arr(s.chart.legend).map(String).slice(0, 6), bars: bars.map((b) => ({ label: str(b.label), value: num(b.value) ?? 0, stack: arr(b.stack).map((v) => Math.max(0, num(v) ?? 0)).slice(0, 6) })) } : null,
     rows: arr(s.rows).filter((x) => x && str(x.title)).map((x) => ({
       ...line(x), tone: TONES.has(x.tone) ? x.tone : '', bar: pct(x.bar), mark: pct(x.mark), items: arr(x.items).filter((i) => i && str(i.title)).map(line),
+      ...(str(x.check?.app) && str(x.check?.key) ? { check: { app: x.check.app, key: x.check.key, done: !!x.check.done } } : {}),
     })),
   };
 }
@@ -98,16 +101,28 @@ export function normalizeStored(snap) {
     apps: Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(snap.apps?.[k])])) };
 }
 
-/** What Home shows: the snapshot with the owner's stored edits (hide, Nothing to add) applied on top. */
+/** What Home shows: the snapshot with the owner's stored edits (hide, Nothing to add, check marks) applied on top. */
 export function applyOps(snapshot, ops) {
   if (!snapshot) return null;
   const hidden = new Set();
   const marked = new Set();
+  const checks = new Map(); // "app|key" -> done; the latest tap wins
   for (const o of arr(ops)) {
     if (o.op === 'hide') arr(o.keys).forEach((k) => hidden.add(k));
     else if (o.op === 'nospend') arr(o.days).forEach((d) => marked.add(d));
+    else if (o.op === 'check') checks.set(`${o.app}|${o.key}`, !!o.done);
   }
-  return { ...snapshot, todo: snapshot.todo.filter((r) => !r.hide.some((k) => hidden.has(k)) && !(r.days.length && r.days.every((d) => marked.has(d)))) };
+  const todo = snapshot.todo.filter((r) => !r.hide.some((k) => hidden.has(k)) && !(r.days.length && r.days.every((d) => marked.has(d))));
+  if (!checks.size || !snapshot.apps) return { ...snapshot, todo };
+  const row = (r) => {
+    const id = r.check && `${r.check.app}|${r.check.key}`;
+    if (!id || !checks.has(id) || checks.get(id) === r.check.done) return r;
+    const done = checks.get(id);
+    return { ...r, check: { ...r.check, done }, value: done ? 'Done' : '', tone: done ? 'good' : '' };
+  };
+  const apps = Object.fromEntries(Object.entries(snapshot.apps).map(([k, page]) => [k, { ...page,
+    tabs: arr(page?.tabs).map((t) => ({ ...t, sections: t.sections.map((s) => ({ ...s, rows: s.rows.map(row) })) })) }]));
+  return { ...snapshot, todo, apps };
 }
 
 /** Drop ops the Mac already merged. */

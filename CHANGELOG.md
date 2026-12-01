@@ -32,3 +32,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-11-30 19:42 CT, Opus 5.5:** Home tab: the Books card is now just its heading (opens Books); Reading / Up next removed (Colin: only needed when switching books). v82.
 
 **2026-11-30 19:45 CT, Opus 5.5:** Home tab shows every note (title + one-line short), no Read all toggle; parser keeps the new `short` field. v83.
+
+**2026-11-30 20:12 CT, Opus 5.5:** Life app pages: rows can carry `check` {app, key, done}; tapping the circle records op `check` (latest tap wins, shown right away), and Send is offered on the app page too. Used by Books' Studies.

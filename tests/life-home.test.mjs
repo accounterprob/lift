@@ -81,3 +81,20 @@ test('a snapshot saved by the first version (app pages as section lists) still l
   const cur = parseSnapshot(SAMPLE).snapshot;
   assert.deepEqual(normalizeStored(JSON.parse(JSON.stringify(cur))).apps, cur.apps);
 });
+
+test('check marks on app page rows: parsed, applied from ops (latest tap wins), junk ignored', () => {
+  const doc = JSON.parse(SAMPLE);
+  doc.apps = { books: { tabs: [{ label: 'Studies', sections: [{ title: 'Plan', rows: [
+    { title: 'Day 1', value: 'Done', tone: 'good', check: { app: 'books', key: 'study|p|s1', done: true } },
+    { title: 'Day 2', value: 'Next', check: { app: 'books', key: 'study|p|s2', done: false } },
+    { title: 'No check', check: { key: 'x' } },
+  ] }] }] } };
+  const s = parseSnapshot(JSON.stringify(doc)).snapshot;
+  const rows = s.apps.books.tabs[0].sections[0].rows;
+  assert.deepEqual(rows[1].check, { app: 'books', key: 'study|p|s2', done: false });
+  assert.equal('check' in rows[2], false);
+  const v = applyOps(s, [makeOp({ op: 'check', app: 'books', key: 'study|p|s2', done: true }), makeOp({ op: 'check', app: 'books', key: 'study|p|s1', done: true }),
+    makeOp({ op: 'check', app: 'books', key: 'study|p|s1', done: false })]).apps.books.tabs[0].sections[0].rows;
+  assert.deepEqual([v[0].check.done, v[0].value, v[1].check.done, v[1].value, v[1].tone], [false, '', true, 'Done', 'good']);
+  assert.equal(applyOps(s, []).apps.books.tabs[0].sections[0].rows[1].value, 'Next');
+});

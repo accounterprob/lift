@@ -114,7 +114,15 @@ function chartHTML(ch) {
   return `<div class="life-chart"><div class="life-bars" aria-hidden="true">${bars}</div><div class="life-bar-labels">${labels}</div>${legend}</div>`;
 }
 
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// A row the owner can check off (see check in src/life-home.js): the mark sits left of the row.
 function rowHTML(r) {
+  if (!r.check) return rowInner(r);
+  const c = r.check;
+  return `<div class="life-checkrow${c.done ? ' done' : ''}"><button class="life-check" data-check-app="${esc(c.app)}" data-check-key="${esc(c.key)}" data-check-done="${c.done ? 1 : 0}"
+    aria-pressed="${c.done}" aria-label="${c.done ? 'Mark not done' : 'Mark done'}: ${esc(r.title)}">${CHECK}</button>${rowInner(r)}</div>`;
+}
+function rowInner(r) {
   const track = r.bar != null ? `<div class="life-track"><i style="width:${r.bar}%"></i>${r.mark != null ? `<b style="left:${r.mark}%"></b>` : ''}</div>` : '';
   const inner = `<div class="row-main"><div class="row-title">${esc(r.title)}</div>${r.sub ? `<div class="row-subtitle">${esc(r.sub)}</div>` : ''}${track}</div>${r.value ? `<div class="row-trailing ${r.tone}">${esc(r.value)}</div>` : ''}`;
   if (!r.items.length) return `<div class="list-row life-detail">${inner}</div>`;
@@ -127,7 +135,7 @@ const sectionHTML = (s) => `${s.title ? `<div class="section">${esc(s.title)}</d
   s.rows.length ? `<div class="list">${s.rows.map(rowHTML).join('')}</div>` : ''}${s.note ? `<p class="life-note">${esc(s.note)}</p>` : ''}`;
 
 // One app's page, read-only: its tabs (like the Mac app's), then that tab's sections.
-function drawApp(ctx, key, tab = appTab[key] || 0) {
+function drawApp(ctx, key, tab = appTab[key] || 0, keepScroll = false) {
   const { view } = state();
   if (!ctx.isCurrent() || !view) return;
   const page = view.apps?.[key] || { sub: '', tabs: [] };
@@ -138,8 +146,8 @@ function drawApp(ctx, key, tab = appTab[key] || 0) {
   const tabs = page.tabs.length > 1 ? `<div class="life-tabs" role="tablist">${page.tabs.map((t, i) => `<button class="life-tab" role="tab" data-tab-i="${i}" aria-selected="${i === tab}">${esc(t.label || NAMES[key])}</button>`).join('')}</div>` : '';
   const body = (page.tabs[tab]?.sections || []).map(sectionHTML).join('')
     || `<div class="empty-state"><h2>Nothing yet</h2><p>Open ${esc(NAMES[key])} in Life on your Mac, then tap Update.</p></div>`;
-  ctx.container.innerHTML = `<div class="life-home life-app" data-app="${key}">${page.sub ? `<p class="life-app-sub">${esc(page.sub)}</p>` : ''}${tabs}${body}<p class="life-note life-asof">Updated ${esc(relTime(view.at))}</p></div>`;
-  ctx.container.scrollTop = 0;
+  ctx.container.innerHTML = `<div class="life-home life-app" data-app="${key}">${page.sub ? `<p class="life-app-sub">${esc(page.sub)}</p>` : ''}${tabs}${body}${sendBlock(loadJSON(OPS_KEY, []))}<p class="life-note life-asof">Updated ${esc(relTime(view.at))}</p></div>`;
+  if (!keepScroll) ctx.container.scrollTop = 0;
 }
 
 function handleClick(ctx, e) {
@@ -151,6 +159,15 @@ function handleClick(ctx, e) {
   if (d.act === 'send') { send(ctx); return; }
   if (d.app) { drawApp(ctx, d.app); return; }
   if (d.tabI != null && openApp) { drawApp(ctx, openApp, +d.tabI); return; }
+  if (d.checkKey && openApp) {
+    // Keep open rows open across the redraw.
+    const open = [...ctx.container.querySelectorAll('.life-xwrap.open')].map((w) => [...ctx.container.querySelectorAll('.life-xwrap')].indexOf(w));
+    addOp({ op: 'check', app: d.checkApp, key: d.checkKey, done: d.checkDone !== '1' });
+    drawApp(ctx, openApp, appTab[openApp], true);
+    const wraps = ctx.container.querySelectorAll('.life-xwrap');
+    for (const i of open) { const w = wraps[i]; if (w) { w.classList.add('open'); w.querySelector('[data-expand]')?.setAttribute('aria-expanded', 'true'); } }
+    return;
+  }
   if (d.expand != null) { const open = t.parentElement.classList.toggle('open'); t.setAttribute('aria-expanded', String(open)); return; }
   if (!view) return;
   if (d.copy != null) { copy(t, view.todo[+d.copy]?.copy); return; }
@@ -204,5 +221,5 @@ function send(ctx) {
   a.click();
   setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1000);
   saveJSON(SENT_KEY, new Date().toISOString());
-  draw(ctx);
+  if (openApp) drawApp(ctx, openApp, appTab[openApp], true); else draw(ctx);
 }

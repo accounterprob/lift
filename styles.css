@@ -1657,3 +1657,13 @@ body:has(.calc-fab) .toast {
 }
 .choice-title { font-weight: 600; }
 #ce-max { max-width: 100px; }
+
+/* Life app pages: rows the owner can check off (e.g. study sessions) */
+.life-checkrow { display: flex; align-items: flex-start; border-bottom: 1px solid var(--separator); }
+.life-checkrow:last-child { border-bottom: 0; }
+.life-checkrow > :not(.life-check) { flex: 1; min-width: 0; border-bottom: 0; }
+.life-check { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 12px 0 0 14px; padding: 0;
+  border: 1.5px solid var(--border-strong, var(--separator)); border-radius: 50%; background: transparent; color: transparent; cursor: pointer; }
+.life-check svg { width: 16px; height: 16px; }
+.life-checkrow.done .life-check { background: var(--text); border-color: var(--text); color: var(--bg); }
+.life-checkrow.done .row-title { color: var(--text-secondary); }
