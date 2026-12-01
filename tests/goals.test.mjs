@@ -456,7 +456,7 @@ test('per-workout suggestions: the usual sets of this day type, minus today', ()
   const act = active(NOW, [{ exerciseId: 'bench', weight: 155, reps: 10, completed: true }]);
   const history = prepareHistory({ sets: [...data.sets, ...act.sets], workouts: [...data.workouts, act.workout], exercises: EXERCISES, excludeWorkoutId: act.workout.id });
   const out = suggestExercises({
-    history, params: DEFAULT_PARAMS, exercises: EXERCISES, sets: act.sets, now: NOW,
+    history, params: DEFAULT_PARAMS, exercises: EXERCISES, sets: act.sets, now: NOW, library: [],
     pastWorkoutIds: past.map((p) => p.workout.id),
   });
   const pushdown = out.find((x) => x.exercise.id === 'pushdown');
@@ -465,7 +465,7 @@ test('per-workout suggestions: the usual sets of this day type, minus today', ()
   assert.equal(pushdown.done, 1);   // half credit from today's bench set, rounded
 });
 
-test('per-workout suggestions: no phantom shortfall for muscles this day type skips; core keeps a small floor', () => {
+test('per-workout suggestions: no phantom shortfall for muscles this day type skips, including core', () => {
   const chest = [{ exerciseId: 'bench', sets: [[155, 10], [155, 10], [155, 10]] }];
   const past = [
     workoutAt(NOW - 9 * DAY, chest),
@@ -481,16 +481,14 @@ test('per-workout suggestions: no phantom shortfall for muscles this day type sk
   const act = active(NOW, [{ exerciseId: 'bench', weight: 155, reps: 10, completed: true }]);
   const history = prepareHistory({ sets: [...data.sets, ...act.sets], workouts: [...data.workouts, act.workout], exercises: EXERCISES, excludeWorkoutId: act.workout.id });
   const out = suggestExercises({
-    history, params: DEFAULT_PARAMS, exercises: EXERCISES, sets: act.sets, now: NOW,
+    history, params: DEFAULT_PARAMS, exercises: EXERCISES, sets: act.sets, now: NOW, library: [],
     pastWorkoutIds: past.map((p) => p.workout.id),
     anyDayMuscle: (m) => m === 'Obliques' || m === 'Abs',
   });
   const ids = out.map((x) => x.exercise.id);
   // Quads have no sets in these Chest Days, so squat is not "3 sets behind".
   assert.ok(!ids.includes('squat'), 'no phantom shortfall for quads on Chest Day');
-  assert.ok(ids.includes('rotation'), 'core still comes up via its floor of 1');
-  const rot = out.find((x) => x.exercise.id === 'rotation');
-  assert.equal(rot.usual, 1);
+  assert.ok(!ids.includes('rotation'), 'no core floor or early core suggestion');
 });
 
 // ---------- Iso-lateral exercises ----------

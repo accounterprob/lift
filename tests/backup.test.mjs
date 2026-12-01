@@ -94,3 +94,66 @@ test('a normal backup passes validation, including imported rows with no types',
   validateSnapshot(backup({ workouts: [{ ...workout, endedAt: null, pausedAt: 2000, pausedMs: 500 }] }));
   assert.throws(() => validateSnapshot({ hello: 'world' }), /doesn't look like a Lift backup/);
 });
+
+test('v5 backup round trip preserves gyms, dismissals, workout gym and exercise limits', async () => {
+  const { buildSnapshot } = await import('../src/backup.js');
+  const prefs = { gyms: [{ id: 'gym-a', name: 'Gym A' }, { id: 'gym-b', name: 'Gym B' }],
+    libraryDismissals: { '["Chest Fly","Machine"]': { noSuggest: true, noSuggestAt: ['gym-a'] } } };
+  const e = { ...exercise, name: 'Seated Row', maxWeight: { 'gym-a': 170, 'gym-b': 200 }, noSuggest: true, noSuggestAt: ['gym-b'] };
+  const w = { ...workout, gym: 'gym-b' };
+  reset({ exercises: [e], workouts: [w], sets: [set], appMeta: [{ key: 'prefs', value: prefs }, { key: 'device-only', value: 123 }] });
+  const snapshot = await buildSnapshot();
+  assert.equal(snapshot.version, 5);
+  assert.deepEqual(snapshot.prefs, prefs);
+  validateSnapshot(snapshot);
+  reset({ appMeta: [{ key: 'device-only', value: 456 }] });
+  await restoreFromFile(file(snapshot));
+  const roundTrip = await buildSnapshot();
+  assert.deepEqual(roundTrip.prefs, prefs);
+  assert.deepEqual(roundTrip.exercises, [e]);
+  assert.deepEqual(roundTrip.workouts, [w]);
+  assert.deepEqual(roundTrip.sets, [set]);
+  assert.equal(rows.appMeta.get('device-only').value, 456);
+});
+
+test('old backup without prefs clears previous gyms and undo restores them', async () => {
+  const { buildSnapshot } = await import('../src/backup.js');
+  const prefs = { gyms: [{ id: 'gym-a', name: 'Gym A' }] };
+  reset({ ...current(), appMeta: [{ key: 'prefs', value: prefs }] });
+  const old = backup({ version: 3 });
+  validateSnapshot(old);
+  await restoreFromFile(file(old));
+  assert.deepEqual((await buildSnapshot()).prefs, {});
+  assert.ok(rows.sets.has('s'));
+  await undoLastRestore();
+  assert.deepEqual((await buildSnapshot()).prefs, prefs);
+});
+
+test('failed cleanup rolls preferences back with all other user data', async () => {
+  const prefs = { gyms: [{ id: 'gym-a', name: 'Gym A' }] };
+  reset({ ...current(), appMeta: [{ key: 'prefs', value: prefs }] });
+  failNextGetAll('exercises', 2);
+  await assert.rejects(restoreFromFile(file(backup({ version: 5, prefs: { gyms: [{ id: 'gym-b', name: 'Gym B' }] } }))), /Your data was not changed/);
+  assert.deepEqual(rows.appMeta.get('prefs').value, prefs);
+  assert.ok(rows.sets.has('mine'));
+});
+
+test('new backup fields are validated before restore changes anything', async () => {
+  const invalid = [
+    { prefs: [] }, { prefs: { gyms: {} } }, { prefs: { gyms: [{ id: 'a', name: ' ' }] } },
+    { prefs: { gyms: [{ id: 'a', name: 'Gym A' }, { id: 'a', name: 'Gym B' }] } },
+    { prefs: { gyms: [{ id: '__proto__', name: 'Gym A' }] } },
+    { prefs: { libraryDismissals: [] } }, { prefs: { libraryDismissals: { broken: {} } } },
+    { prefs: { libraryDismissals: { '["Chest Fly","Machine"]': { noSuggestAt: ['<bad>'] } } } },
+    { workouts: [{ ...workout, gym: 17 }] }, { workouts: [{ ...workout, gym: '<bad>' }] },
+    ...[[], { a: -1 }, { a: 0 }, { a: '170' }, { a: Infinity }, { '<bad>': 170 }].map((maxWeight) => ({ exercises: [{ ...exercise, maxWeight }] })),
+    { exercises: [{ ...exercise, noSuggest: 'yes' }] }, { exercises: [{ ...exercise, noSuggestAt: 'a' }] },
+    { exercises: [{ ...exercise, noSuggestAt: [42] }] },
+  ];
+  for (const over of invalid) {
+    reset(current());
+    await assert.rejects(restoreFromFile(file(backup({ version: 5, ...over }))));
+    assert.ok(rows.sets.has('mine'));
+    assert.equal(rows.appMeta.size, 0);
+  }
+});

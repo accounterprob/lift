@@ -1643,3 +1643,11 @@ body:has(.calc-fab) .toast {
 .life-item > span { flex-shrink: 0; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .life-note { margin: -8px 16px 16px; font-size: 13px; color: var(--text-secondary); }
 .life-asof { margin: 16px 16px 24px; text-align: center; }
+
+/* Gym and suggestion controls share the existing monochrome pills and rows. */
+.gym-pill { flex-shrink: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.suggestion-row { display: flex; align-items: center; border-bottom: 0.5px solid var(--separator); }
+.suggestion-row:last-child { border-bottom: 0; }
+.suggestion-row > .list-row { flex: 1; min-width: 0; border-bottom: 0; }
+.suggestion-dismiss { flex-shrink: 0; font-size: 12px; padding: 12px 10px; color: var(--text-secondary); }
+#ce-max { max-width: 100px; }

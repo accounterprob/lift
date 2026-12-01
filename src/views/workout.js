@@ -1,6 +1,6 @@
 import {
   getFinishedWorkouts,
-  put,
+  get, put,
   deleteWorkoutAndSets,
   finishWorkoutAndSets,
   previousWorkoutSetsForExercise,
@@ -33,6 +33,8 @@ import {
   prepareHistory, loadCalibration, warmCalibration, goalsForWorkout, goalMet, EFFORTS, formatRest,
   suggestExercises,
 } from '../goals.js';
+import { ensureGyms, getPrefs, savePrefs, gymForWorkout, gymForNewWorkout, maxWeightAt, libraryKey } from '../prefs.js';
+import { openGymSheet, chooseGym } from '../gyms.js';
 import { renderExerciseDetailPage } from './exercises.js';
 
 export function renderWorkoutTab(parent) {
@@ -113,7 +115,10 @@ function relativeDay(ts) {
 
 function startNewWorkout(recommendedName, badgeLabel = 'Today') {
   openWorkoutTypePicker(recommendedName, async (name) => {
+    const prefs = await ensureGyms();
+    const gym = gymForNewWorkout(prefs, await getFinishedWorkouts());
     const workout = {
+      gym: gym.id,
       id: uuid(),
       name,
       startedAt: Date.now(),
@@ -199,6 +204,7 @@ function renderActive(parent, workout) {
     changes.add(task);
     try { return await task; } finally { changes.delete(task); }
   }
+  let prefs = {};
   let allExercises = [];
   let allWorkouts = [];
   let sets = [];
@@ -217,6 +223,7 @@ function renderActive(parent, workout) {
     <div class="active-workout">
       <div class="workout-header">
         <input class="workout-name-input" id="wname" value="${esc(workout.name)}" placeholder="Workout name" />
+        <button class="chip gym-pill" id="workout-gym" disabled>Gym</button>
       </div>
       <div class="workout-progress" id="workout-progress"></div>
       <div id="exercise-sections"></div>
@@ -238,6 +245,18 @@ function renderActive(parent, workout) {
       </svg>
     </button>
   `;
+
+  ctx.container.querySelector('#workout-gym').addEventListener('click', () => {
+    openGymSheet(workout, async (updated, gymId) => {
+      prefs = updated;
+      workout.gym = gymId;
+      await trackedPut('workouts', { ...workout });
+      if (!ctx.isCurrent()) return;
+      ctx.container.querySelector('#workout-gym').textContent = gymForWorkout(prefs, workout).name;
+      await refreshGoals();
+      syncRowsInPlace();
+    });
+  });
 
   ctx.container.querySelector('#calc-fab').addEventListener('click', openCalculator);
 
@@ -294,7 +313,9 @@ function renderActive(parent, workout) {
   };
 
   // Buttons
-  ctx.container.querySelector('#add-exercise-btn').addEventListener('click', () => {
+  ctx.container.querySelector('#add-exercise-btn').addEventListener('click', async () => {
+    prefs = await ensureGyms();
+    if (!ctx.isCurrent()) return;
     // Counts were built by the last reload(), which runs after every change.
     // Suggestions stay on today's rotation day (core fits any day) and
     // measure today against its last few workouts.
@@ -313,7 +334,7 @@ function renderActive(parent, workout) {
         exercises: allExercises,
         sets,
         now: Date.now(),
-        pastWorkoutIds,
+        pastWorkoutIds, prefs, day, gymId: gymForWorkout(prefs, workout)?.id,
         anyDayMuscle: (m) => dayForMuscle(m) == null,
         allow: (e) => !day || [day, null].includes(dayForMuscle(primaryMuscleFor(e))),
       })
@@ -321,9 +342,10 @@ function renderActive(parent, workout) {
     openExercisePicker(allExercises, setCountByExercise, suggested, async (selectedIds) => {
       await runChange(async () => {
         await addExercisesToWorkout(workout, sets, selectedIds);
+        historyReady = null;
         await reload();
       });
-    });
+    }, gymForWorkout(prefs, workout));
   });
 
   async function closeWorkout(discard) {
@@ -388,11 +410,16 @@ function renderActive(parent, workout) {
   let reloadVersion = 0;
   let historySetCounts = new Map();
   async function loadHistory() {
-    const [allSets, workoutsRead, exercises] = await Promise.all([
-      getAll('sets'), getAll('workouts'), getAll('exercises'),
+    const [allSets, workoutsRead, exercises, savedPrefs] = await Promise.all([
+      getAll('sets'), getAll('workouts'), getAll('exercises'), ensureGyms(),
     ]);
     if (!ctx.isCurrent()) return;
+    prefs = savedPrefs;
+    const gymPill = ctx.container.querySelector('#workout-gym');
+    gymPill.textContent = gymForWorkout(prefs, workout).name;
+    gymPill.disabled = false;
     allExercises = exercises;
+    historySetCounts = new Map();
     allWorkouts = workoutsRead;
     prevByExercise = buildPrevSlotMaps(allSets, allWorkouts, workout.id);
     muscleRecords = computeMuscleRecords(allSets, exercises, workout.id);
@@ -451,6 +478,7 @@ function renderActive(parent, workout) {
       params: calibration.params,
       workout,
       sets,
+      prefs,
       prevFor: prevSlotFor,
       now: Date.now(),
     });
@@ -458,9 +486,11 @@ function renderActive(parent, workout) {
     for (const s of sets) {
       if (s.completed || !s.autofill) continue;
       const g = goals.get(s.id);
-      if (!g || (s.weight === g.weight && s.reps === g.reps)) continue;
-      s.weight = g.weight;
-      s.reps = g.reps;
+      const weight = Math.min(g?.weight ?? s.weight, maxWeightAt(allExercises.find((e) => e.id === s.exerciseId), gymForWorkout(prefs, workout)?.id));
+      const reps = g?.reps ?? s.reps;
+      if (s.weight === weight && s.reps === reps) continue;
+      s.weight = weight;
+      s.reps = reps;
       changed.push(s);
     }
     if (changed.length > 0) await putMany('sets', changed);
@@ -688,6 +718,7 @@ function renderActive(parent, workout) {
           <div class="goal-hero-value">${esc(formatGoal(goal.weight, goal.reps))}</div>
           ${t ? '' : '<div class="goal-hero-sub">Last time\'s warm-up (no working set after it to ramp to)</div>'}
         </div>
+        ${goal.maxDetail ? `<div class="section-footer">${esc(goal.maxDetail)}</div>` : ''}
         ${t ? `
         <div class="section">What went into it</div>
         <div class="form-section">
@@ -1232,9 +1263,12 @@ function checkIcon(completed) {
   return `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>`;
 }
 
-async function addExercisesToWorkout(workout, existingSets, exerciseIds) {
+export async function addExercisesToWorkout(workout, existingSets, exerciseIds) {
+  const prefs = await ensureGyms();
+  const gymId = gymForWorkout(prefs, workout).id;
   let order = existingSets.reduce((m, s) => Math.max(m, s.order), -1) + 1;
   for (const exerciseId of exerciseIds) {
+    const max = maxWeightAt(await get('exercises', exerciseId), gymId);
     // Recreate last workout's set structure for this exercise, prefilling each
     // set with its own previous weight/reps (and warmup/working type). So if
     // last time you did W1 95×12, W2 135×12, then 3 working sets at 155×10,
@@ -1250,7 +1284,7 @@ async function addExercisesToWorkout(workout, existingSets, exerciseIds) {
       id: uuid(),
       workoutId: workout.id,
       exerciseId,
-      weight: prev.weight ?? 0,
+      weight: Math.min(prev.weight ?? 0, max),
       reps: prev.reps ?? 0,
       setType: prev.setType || 'working',
       completed: false,
@@ -1267,14 +1301,16 @@ async function addExercisesToWorkout(workout, existingSets, exerciseIds) {
  * last set and is flagged autofill, so reload() moves it onto its goal when
  * there is one (history, or sets already done today).
  */
-async function addSet(workout, existingSets, exerciseId) {
+export async function addSet(workout, existingSets, exerciseId) {
+  const prefs = await ensureGyms();
+  const max = maxWeightAt(await get('exercises', exerciseId), gymForWorkout(prefs, workout).id);
   const setsForEx = existingSets.filter((s) => s.exerciseId === exerciseId);
   const last = setsForEx[setsForEx.length - 1];
   const set = {
     id: uuid(),
     workoutId: workout.id,
     exerciseId,
-    weight: last?.weight ?? 0,
+    weight: Math.min(last?.weight ?? 0, max),
     reps: last?.reps ?? 0,
     setType: 'working',
     completed: false,
@@ -1304,7 +1340,7 @@ export async function finishWorkout(workout, sets, exercises = null) {
 
 // ----------------- Exercise picker sheet -----------------
 
-function openExercisePicker(allExercises, setCountByExercise, suggested, onConfirm) {
+function openExercisePicker(allExercises, setCountByExercise, suggested, onConfirm, gym) {
   let selected = new Set();
   let search = '';
   let category = null;
@@ -1378,14 +1414,14 @@ function openExercisePicker(allExercises, setCountByExercise, suggested, onConfi
         // Suggested (only on the unfiltered list): what to do next, see suggestExercises.
         suggestedEl.innerHTML = suggested.length > 0 && !search && !category
           ? `<div class="section">Suggested</div>
-             <div class="list">${suggested.map(({ exercise: e, muscle, done, usual, perWorkout }) => `
-                <button class="list-row" data-id="${e.id}">
+             <div class="list">${suggested.map(({ exercise: e, muscle, done, usual, perWorkout, isNew }) => `
+                <div class="suggestion-row"><button class="list-row" data-id="${e.id}">
                   <div class="row-main">
-                    <div class="row-title">${esc(e.name)}</div>
-                    <div class="row-subtitle">${esc(muscle)} · ${done} of your usual ${usual} set${usual === 1 ? '' : 's'}${perWorkout ? ' today' : ' this week'}</div>
+                    <div class="row-title">${esc(e.name)}${isNew ? ' <span class="badge">New</span>' : ''}</div>
+                    <div class="row-subtitle">${e.equipment ? `${esc(e.equipment)} · ` : ''}${esc(muscle)} · ${done} of your usual ${usual} set${usual === 1 ? '' : 's'}${perWorkout ? ' today' : ' this week'}</div>
                   </div>
                   <div class="row-trailing trailing-stack">${selected.has(e.id) ? checkmarkBlue() : ''}</div>
-                </button>
+                </button><button class="suggestion-dismiss btn-text" data-dismiss="${e.id}" aria-label="Not for me: ${esc(e.name)}">Not for me</button></div>
               `).join('')}</div>
              <div class="section">All Exercises</div>`
           : '';
@@ -1402,15 +1438,75 @@ function openExercisePicker(allExercises, setCountByExercise, suggested, onConfi
         }
       }
 
+      suggestedEl.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-dismiss]');
+        if (!button) return;
+        const item = suggested.find((x) => x.exercise.id === button.dataset.dismiss);
+        if (!item) return;
+        showSheet({
+          html: `<div class="sheet-header"><button class="btn-text" id="dismiss-done">Cancel</button><div class="title">Not for me</div><span></span></div>
+            <div class="sheet-content"><div class="section">${esc(item.exercise.name)}</div><div class="form-section">
+              <button class="list-row button" data-choice="never">Never suggest</button>
+              <button class="list-row button" data-choice="gym">Not at ${esc(gym?.name ?? 'this gym')}</button>
+            </div></div>`,
+          onMount(options, close) {
+            options.querySelector('#dismiss-done').onclick = close;
+            for (const btn of options.querySelectorAll('[data-choice]')) btn.onclick = async () => {
+              btn.disabled = true;
+              try {
+                const prefs = await getPrefs();
+                const key = libraryKey(item.exercise);
+                const value = { ...(item.isNew ? prefs.libraryDismissals?.[key] : item.exercise) };
+                if (btn.dataset.choice === 'never') value.noSuggest = true;
+                else value.noSuggestAt = [...new Set([...(value.noSuggestAt ?? []), gym.id])];
+                if (item.isNew) {
+                  prefs.libraryDismissals = { ...prefs.libraryDismissals, [key]: value };
+                  await savePrefs(prefs);
+                } else {
+                  await put('exercises', value);
+                  Object.assign(item.exercise, value);
+                }
+                suggested = suggested.filter((x) => x !== item);
+                selected.delete(item.exercise.id);
+                addBtn.disabled = selected.size === 0;
+                addBtn.textContent = selected.size === 0 ? 'Add' : `Add (${selected.size})`;
+                close();
+                renderList();
+              } catch (err) { showToast(`Could not save preference: ${err.message}`); btn.disabled = false; }
+            };
+          },
+        });
+      });
+
       searchInput.addEventListener('input', () => {
         search = searchInput.value;
         renderList();
       });
 
       cancelBtn.addEventListener('click', () => dismiss());
-      addBtn.addEventListener('click', () => {
-        onConfirm(Array.from(selected));
-        dismiss();
+      addBtn.addEventListener('click', async () => {
+        addBtn.disabled = true;
+        try {
+          const ids = [];
+          const prefs = await getPrefs();
+          for (const id of [...selected]) {
+            const item = suggested.find((x) => x.isNew && x.exercise.id === id);
+            if (!item) { ids.push(id); continue; }
+            const e = item.exercise;
+            const exercise = { ...e, ...prefs.libraryDismissals?.[libraryKey(e)], id: uuid(),
+              muscle: primaryMuscleFor(e), notes: '', isCustom: true, createdAt: Date.now() };
+            await put('exercises', exercise);
+            allExercises.push(exercise);
+            // A retry reuses the row already created.
+            selected.delete(id);
+            selected.add(exercise.id);
+            item.exercise = exercise;
+            item.isNew = false;
+            ids.push(exercise.id);
+          }
+          await onConfirm([...new Set(ids)]);
+          dismiss();
+        } catch (err) { showToast(`Could not add exercises: ${err.message}`); addBtn.disabled = false; }
       });
 
       customBtn.addEventListener('click', () => {
@@ -1445,7 +1541,11 @@ function checkmarkBlue() {
  * app-wide. Create mode emits data:changed; edit mode leaves refresh to the
  * caller via onSaved so it can keep its own view in place.
  */
-function openExerciseForm(existing, onSaved) {
+async function openExerciseForm(existing, onSaved) {
+  const prefs = await ensureGyms();
+  const activeWorkout = await getActiveWorkout();
+  let gymId = gymForWorkout(prefs, activeWorkout).id;
+  const maxWeights = { ...existing?.maxWeight };
   const isEdit = !!existing;
   // Current values may fall outside the canonical lists (imported data, legacy
   // categories) — surface them as an extra option so the select shows reality.
@@ -1484,6 +1584,19 @@ function openExerciseForm(existing, onSaved) {
             <select id="ce-eq">${equipOptions.map((e) => `<option${e === currentEquip ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select>
           </div>
         </div>
+        <div class="section">Machine limit</div>
+        <div class="form-section">
+          <button class="list-row button" id="ce-gym">${esc(gymForWorkout(prefs, activeWorkout).name)} · Change gym</button>
+          <div class="form-row">
+            <label for="ce-max" id="ce-max-label">Max weight at ${esc(gymForWorkout(prefs, activeWorkout).name)}</label>
+            <input id="ce-max" type="number" inputmode="decimal" min="0" step="any" placeholder="No limit" value="${maxWeights[gymId] ?? ''}" />
+          </div>
+        </div>
+        <div class="section-footer">Leave blank for no limit. Goals and warm-ups stay within this gym’s max.</div>
+        <div class="form-section">
+          <div class="form-row"><label for="ce-suggest">Suggest this exercise</label><input id="ce-suggest" type="checkbox"${existing?.noSuggest ? '' : ' checked'} /></div>
+          <div id="ce-gym-suggest-row" class="form-row"><label for="ce-gym-suggest" id="ce-gym-suggest-label">Suggest at ${esc(gymForWorkout(prefs, activeWorkout).name)}</label><input id="ce-gym-suggest" type="checkbox" /></div>
+        </div>
         <div class="section">Iso-lateral</div>
         <div class="form-section">
           <div class="form-row">
@@ -1500,6 +1613,31 @@ function openExerciseForm(existing, onSaved) {
       const nameInput = sheet.querySelector('#ce-name');
       const saveBtn = sheet.querySelector('#ce-save');
       const sideInput = sheet.querySelector('#ce-side');
+      const maxInput = sheet.querySelector('#ce-max');
+      const noSuggestAt = new Set(existing?.noSuggestAt ?? []);
+      const gymSuggest = sheet.querySelector('#ce-gym-suggest');
+      gymSuggest.checked = !noSuggestAt.has(gymId);
+      gymSuggest.onchange = () => { if (gymSuggest.checked) noSuggestAt.delete(gymId); else noSuggestAt.add(gymId); };
+      function saveMax() {
+        if (maxInput.validity?.badInput) return false;
+        if (maxInput.value.trim() === '') { delete maxWeights[gymId]; return true; }
+        const max = Number(maxInput.value);
+        if (!Number.isFinite(max) || max <= 0) return false;
+        maxWeights[gymId] = max;
+        return true;
+      }
+      sheet.querySelector('#ce-gym').onclick = async () => {
+        if (!saveMax()) { await ui.alert('Use a positive weight, or leave it blank.', { title: 'Max weight' }); return; }
+        chooseGym(prefs.gyms, gymId, (id) => {
+          gymId = id;
+          const name = prefs.gyms.find((g) => g.id === id).name;
+          sheet.querySelector('#ce-gym').textContent = `${name} · Change gym`;
+          sheet.querySelector('#ce-max-label').textContent = `Max weight at ${name}`;
+          sheet.querySelector('#ce-gym-suggest-label').textContent = `Suggest at ${name}`;
+          maxInput.value = maxWeights[id] ?? '';
+          gymSuggest.checked = !noSuggestAt.has(id);
+        });
+      };
 
       nameInput.addEventListener('input', () => {
         saveBtn.disabled = nameInput.value.trim().length === 0;
@@ -1512,6 +1650,7 @@ function openExerciseForm(existing, onSaved) {
         if (!name) return;
         const muscle = sheet.querySelector('#ce-cat').value;
         const equipment = sheet.querySelector('#ce-eq').value;
+        if (!saveMax()) { await ui.alert('Use a positive weight, or leave it blank.', { title: 'Max weight' }); return; }
         const perSide = sideInput.checked;
         const exercise = isEdit
           ? { ...existing, name, muscle, equipment, perSide }
@@ -1526,6 +1665,9 @@ function openExerciseForm(existing, onSaved) {
               isCustom: true,
               createdAt: Date.now(),
             };
+        exercise.maxWeight = maxWeights;
+        exercise.noSuggest = !sheet.querySelector('#ce-suggest').checked;
+        exercise.noSuggestAt = [...noSuggestAt];
         await put('exercises', exercise);
         dismiss();
         onSaved?.(exercise);

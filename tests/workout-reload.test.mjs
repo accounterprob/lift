@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { buildPrevSlotMaps, prevSlotIn, performedSets } from '../src/db.js';
 import { prepareHistory, goalsForWorkout, DEFAULT_PARAMS } from '../src/goals.js';
+import { gymForWorkout } from '../src/prefs.js';
 import { muscleShares } from '../src/seed.js';
 
 const source = readFileSync(new URL('../src/views/workout.js', import.meta.url), 'utf8');
@@ -26,7 +27,9 @@ function fixture({ hold, fail } = {}) {
     if (fail === name) throw Error(`${name} failed`);
   };
   const scope = {
-    ctx: { isCurrent: () => current, fail: (err) => errors.push(err.message) }, workout: db.workouts[1],
+    ensureGyms: async () => { await hit('prefs'); return { gyms: [{ id: 'gym-a', name: 'Gym A' }] }; },
+    gymForWorkout, prefs: {},
+    ctx: { container: { querySelector: () => ({ textContent: '', disabled: true }) }, isCurrent: () => current, fail: (err) => errors.push(err.message) }, workout: db.workouts[1],
     allExercises: [], allWorkouts: [], sets: [], prevByExercise: null, muscleRecords: null, goalHistory: null, calibration: null, setCountByExercise: null,
     getAll: async (store) => { await hit(store); return structuredClone(db[store]); },
     getWorkoutSetsWithSaves: async () => { await hit('active'); return structuredClone(db.sets.filter((s) => s.workoutId === 'live')); },
@@ -73,7 +76,7 @@ test('add/delete reloads read only active sets and preserve history-derived reco
 });
 
 test('workout reload cannot repaint after teardown at any async boundary', async () => {
-  for (const hold of ['sets', 'calibration', 'active', 'legacy', 'goals']) {
+  for (const hold of ['sets', 'prefs', 'calibration', 'active', 'legacy', 'goals']) {
     const f = fixture({ hold });
     const pending = f.reload();
     await f.release();
@@ -85,7 +88,7 @@ test('workout reload cannot repaint after teardown at any async boundary', async
 });
 
 test('reload failures are handled by errorState only for the current view', async () => {
-  for (const fail of ['sets', 'calibration', 'active', 'legacy', 'goals']) {
+  for (const fail of ['sets', 'prefs', 'calibration', 'active', 'legacy', 'goals']) {
     const f = fixture({ fail });
     await f.reload();
     assert.deepEqual(f.errors, [`${fail} failed`]);

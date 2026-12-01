@@ -24,3 +24,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-11-29 16:42 CT, Opus 5.5:** v77: fix "Render error" on Home after updating from v75: a phone file saved by the first version (app pages as plain section lists) crashed Home before Update could show. Saved files are now converted to the current shape on load (`normalizeStored` in `src/life-home.js`), with a test.
 
 **2026-11-29 16:47 CT, Opus 5.5:** v78: removed custom to-dos from Home (add field, check-off, delete) and their ops; hide and Nothing to add still go back to the Mac. The phone file no longer needs a `mine` list.
+
+**2026-11-30 19:21 CT, Opus 5.5 (code by Codex gpt-6-astra, reviewed):** v79. Gyms (pill on the active workout; new workouts take the last gym), per-gym machine max weight in Edit Exercise (goals and warm-ups stay under it; at the cap the goal adds a rep), smarter Suggested list (compounds first, core last and at most every 72 h, per-muscle session set targets for bodybuilding volume, one New library exercise as an extra row, "Not for me": never or not at this gym). Backup format v5 adds `prefs` (gyms, library dismissals); older backups still restore.

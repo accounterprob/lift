@@ -50,7 +50,10 @@
 // Everything here is pure except loadCalibration (appMeta cache).
 
 import { performedSets, getAll, getMeta, setMeta, buildPrevSlotMaps, prevSlotIn } from './db.js';
-import { muscleShares, isPerSide, setNumberLabel } from './seed.js';
+import { muscleShares, primaryMuscleFor, SEEDS, isPerSide, setNumberLabel } from './seed.js';
+
+import { gymForWorkout, maxWeightAt, libraryKey, suggestionDismissed } from './prefs.js';
+import { dayForMuscle } from './days.js';
 
 const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -311,7 +314,7 @@ export function prepareHistory({ sets, workouts, exercises, excludeWorkoutId = n
   if (restSamples.length > 400) restSamples = restSamples.slice(-400);
 
   return {
-    sharesOf, perSideOf, sessionsByExercise, events, restSamples,
+    sharesOf, perSideOf, exerciseOf: (id) => exMap.get(id), sessionsByExercise, events, restSamples,
     signature: `${MODEL_VERSION}:${setCount}:${lastTime}:${checksum}:${exercises.filter(isPerSide).length}`,
   };
 }
@@ -691,8 +694,10 @@ function lastMuscleHit(history, exerciseId, t) {
  * `now` is the moment goals are for. Sets flagged `autofill` are assumed to
  * take their goal, so the next set's weight follows it.
  */
-export function goalsForWorkout({ history, params, workout, sets, prevFor, now }) {
+export function goalsForWorkout({ history, params, workout, sets, prevFor, now, prefs = {} }) {
   const p = params;
+  const gym = gymForWorkout(prefs, workout);
+  const maxFor = (id) => maxWeightAt(history.exerciseOf?.(id), gym?.id ?? workout.gym);
   const ordered = [...sets].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const workoutStart = workout.startedAt ?? now;
 
@@ -750,7 +755,33 @@ export function goalsForWorkout({ history, params, workout, sets, prevFor, now }
 
       const goal = (firstSide && otherSideGoal(firstSide, s, k, sessionsAll))
         ?? goalForSet(exerciseId, sessionsAll, observations, s, k, round, prevWeight, prevReps);
-      if (goal) goals.set(s.id, goal);
+      if (goal) {
+        const max = maxFor(exerciseId);
+        const last = prevFor(s);
+        const hitAtMax = last?.weight === max && last?.goalWeight === max && last?.goalReps > 0 && last.reps >= last.goalReps;
+        const capped = goal.weight > max;
+        // A paired side copies the already-capped first side without adding
+        // another rep. Each later round uses today's actual reps, not a chain
+        // of unperformed autofilled goals.
+        const addRep = !firstSide && (capped || (goal.weight === max && hitAtMax));
+        if (capped || goal.weight === max) {
+          goal.weight = Math.min(goal.weight, max);
+          if (addRep) {
+            goal.reps += 1;
+            // Do not explain a weight step that the stack cannot provide.
+            goal.reasons = goal.reasons.filter((r) => r.label !== 'Progression');
+            const repsReason = goal.reasons.find((r) => r.label === 'Reps');
+            if (repsReason) {
+              repsReason.detail = 'Your reps from today’s previous set, else this set last time, plus one at the machine max';
+              repsReason.text = `${goal.reps}`;
+            }
+          }
+          goal.reasons.push({ label: 'Machine max', always: true,
+            detail: `${max} is the most this machine has at ${gym?.name ?? 'this gym'}, so ${addRep ? 'the goal adds a rep instead' : 'the goal stays within that cap'}`,
+            reps: addRep ? 1 : 0 });
+        }
+        goals.set(s.id, goal);
+      }
       const takesGoal = goal && s.autofill;
       prevWeight = takesGoal ? goal.weight : (s.weight || 0);
       prevReps = takesGoal ? goal.reps : (s.reps || 0);
@@ -764,6 +795,18 @@ export function goalsForWorkout({ history, params, workout, sets, prevFor, now }
       run = [];
     }
     for (const s of run) repeatLastWarmup(s);  // trailing: nothing to ramp to
+  }
+  // Includes trailing warm-ups and paired sides copied from typed loads.
+  for (const s of ordered) {
+    const goal = goals.get(s.id);
+    if (goal?.kind === 'warmup') {
+      const max = maxFor(s.exerciseId);
+      if (goal.weight >= max || goal.target?.weight === max) {
+        goal.maxDetail = `${max} is the most this machine has at ${gym?.name ?? 'this gym'}, so warm-ups stay within that cap`;
+      }
+      goal.weight = Math.min(goal.weight, max);
+      if (goal.target) goal.pct = goal.weight / goal.target.weight;
+    }
   }
   return goals;
 
@@ -808,7 +851,7 @@ export function goalsForWorkout({ history, params, workout, sets, prevFor, now }
     // hand, else its goal.
     const wGoal = goals.get(working.id);
     const own = (working.completed || !working.autofill) && working.weight > 0;
-    const top = own ? working.weight : (wGoal?.weight ?? working.weight);
+    const top = Math.min(maxFor(working.exerciseId), own ? working.weight : (wGoal?.weight ?? working.weight));
     const topReps = (own ? working.reps : wGoal?.reps) || working.reps || wGoal?.reps || 8;
     if (!(top > 0)) { run.forEach(repeatLastWarmup); return; }
 
@@ -1205,29 +1248,56 @@ export function goalMet(set) {
 // Floor on a muscle's usual sets in the weekly fallback, so a rarely trained
 // one still counts.
 const MIN_USUAL_SETS = 3;
-// Per-workout comparison: a muscle's own usual is used as-is (a floor made
-// rarely trained muscles look as far behind as staples, 2026-11-07 replay).
-// Core (Abs, Obliques) trains on any day and its usual is split thin across
-// day types, so it keeps a small floor to still come up after a workout.
-const MIN_USUAL_SETS_ANY_DAY = 1;
+const isCore = (muscle) => muscle === 'Abs' || muscle === 'Obliques';
+// Hard sets per workout a bodybuilding-style session should give each main
+// muscle of its day. A muscle's usual is raised to at least this, so
+// suggestions keep coming past a short habit of 2-3 exercises (about 13-15
+// direct sets per day, plus helper credit). Muscles not listed keep their own
+// usual.
+export const SESSION_TARGET_SETS = {
+  Pectorals: 6, 'Lateral Deltoid': 3, Triceps: 4,
+  Lats: 5, 'Upper Back': 4, Biceps: 4, 'Posterior Deltoid': 2,
+  Quadriceps: 6, Hamstrings: 3, Glutes: 3, Calves: 2,
+};
+
+export function isCompound(exercise) {
+  const primary = primaryMuscleFor(exercise);
+  const helpers = [...muscleShares(exercise)].reduce((sum, [m, w]) => sum + (m === primary ? 0 : w), 0);
+  return helpers >= 0.5 || /\b(press|row|pulldown|squat|deadlift|dip|pull[ -]?up|thrust|glute drive|lunge|hack)s?\b/i.test(exercise.name);
+}
+
+const comparableName = (name) => name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ')
+  .split(/\s+/).filter((word) => word && !['back', 'seated', 'standing', 'machine', 'barbell', 'dumbbell', 'cable'].includes(word)).join('');
+
+export function libraryOwned(item, exercises) {
+  return exercises.some((e) => e.equipment === item.equipment && primaryMuscleFor(e) === primaryMuscleFor(item)
+    && comparableName(e.name) === comparableName(item.name));
+}
+
+export const LIBRARY_EXERCISES = SEEDS.map(([name, category, equipment], i) => ({
+  id: `library-${i}`, name: name.replace(/\s*\((Barbell|Dumbbell|Cable|Machine|Bodyweight|Kettlebell|Smith Machine)\)\s*$/i, ''), category, equipment,
+}));
 
 /**
- * Exercises to add next: ones with history that aren't in this workout yet
- * (and pass `allow`), scored by how many hard sets their muscles are short of
- * usual, discounted by fatigue still carried from earlier days. "Usual" is the
- * average per workout over `pastWorkoutIds` (recent workouts of today's
- * rotation day) against today's finished sets; with none given, it's the
- * average week over the past 8 against the past 7 days. Shortfalls are in
- * sets, so a big muscle behind beats a small one. Per workout, usuals have
- * no floor except `anyDayMuscle` ones (core); the weekly fallback floors
- * every muscle at MIN_USUAL_SETS. One per primary muscle —
- * the one done most often — best first: [{ exercise, muscle, done, usual }].
+ * Up to three owned exercises, best first, one per primary muscle (the one
+ * done most often, a compound first while compounds are boosted). Compare
+ * finished sets with the last six matching rotation workouts (or the weekly
+ * fallback), discounting shortfalls by residual fatigue. Until two of today's
+ * day compounds are performed, prioritize compounds; then use shortfall.
+ * Core comes last, at most once, only after 70% of positive non-core usuals
+ * or four non-core exercises, and never within 72 hours of core work.
+ * Consider performed owned exercises and unowned library items (at most one
+ * New item, only a short muscle of today's day, appended as an extra row). Respect global and gym
+ * dismissals, and dedupe library names/equipment/primary muscles against all
+ * owned exercises. Returns { exercise, muscle, done, usual, perWorkout, isNew }.
  */
-export function suggestExercises({ history, params, exercises, sets, now, pastWorkoutIds = [], anyDayMuscle = () => false, allow = () => true, limit = 3 }) {
+export function suggestExercises({ history, params, exercises, sets, now, pastWorkoutIds = [], anyDayMuscle = () => false, allow = () => true, limit = 3, gymId = null, prefs = {}, day = null, library = LIBRARY_EXERCISES, targets = SESSION_TARGET_SETS }) {
+  gymId ??= prefs.gyms?.[0]?.id ?? null;
   const perWorkout = pastWorkoutIds.length > 0;
-  const floorOf = (m) => (!perWorkout ? MIN_USUAL_SETS : anyDayMuscle(m) ? MIN_USUAL_SETS_ANY_DAY : 0);
+  const floorOf = (m) => !perWorkout && !isCore(m) ? MIN_USUAL_SETS : 0;
   const past = new Set(pastWorkoutIds);
   const usual = new Map();     // muscle → usual hard sets
+  const today = new Map();     // used for core readiness even in the weekly fallback
   const done = new Map();      // muscle → hard sets so far (today, or past 7 days)
   const residual = new Map();  // muscle → earlier days' sets, faded by recovery time
   const add = (map, m, v) => map.set(m, (map.get(m) ?? 0) + v);
@@ -1247,7 +1317,11 @@ export function suggestExercises({ history, params, exercises, sets, now, pastWo
   for (const s of sets) {
     if (!s.completed || isWarmup(s) || !(s.reps > 0)) continue;
     const setShare = history.perSideOf(s.exerciseId) ? 0.5 : 1;
-    for (const [m, w] of history.sharesOf(s.exerciseId)) add(done, m, w * (EFFORT_LOAD[s.effort] ?? 1) * setShare);
+    for (const [m, w] of history.sharesOf(s.exerciseId)) {
+      const load = w * (EFFORT_LOAD[s.effort] ?? 1) * setShare;
+      add(done, m, load);
+      add(today, m, load);
+    }
   }
   // Workouts outside the 8-week window still count toward a per-workout usual.
   if (perWorkout) {
@@ -1257,12 +1331,34 @@ export function suggestExercises({ history, params, exercises, sets, now, pastWo
     }
   }
 
+  if (perWorkout && day) {
+    for (const [m, target] of Object.entries(targets)) {
+      if (dayForMuscle(m) === day) usual.set(m, Math.max(usual.get(m) ?? 0, target));
+    }
+  }
+
   const inWorkout = new Set(sets.map((s) => s.exerciseId));
-  const best = new Map();  // primary muscle → { score, exercise, sessions, muscle }
-  for (const exercise of exercises) {
+  const exMap = new Map(exercises.map((e) => [e.id, e]));
+  const completedIds = new Set(sets.filter((s) => s.completed && !isWarmup(s) && s.reps > 0).map((s) => s.exerciseId));
+  const completed = [...completedIds].map((id) => exMap.get(id)).filter(Boolean);
+  const onDay = (m) => day ? dayForMuscle(m) === day : !anyDayMuscle(m);
+  const early = completed.filter((e) => onDay(primaryMuscleFor(e)) && isCompound(e)).length < 2;
+  const usualDay = [...usual].filter(([m, v]) => !isCore(m) && onDay(m) && v > 0);
+  const enough = (usualDay.length > 0 && usualDay.every(([m, v]) => (today.get(m) ?? 0) >= 0.7 * v))
+    || completed.filter((e) => !isCore(primaryMuscleFor(e))).length >= 4;
+  const recentCore = completed.some((e) => isCore(primaryMuscleFor(e))) || history.events.some((ev) =>
+    ev.t >= now - 72 * HOUR_MS && ev.t <= now && [...ev.shares].some(([m, w]) => isCore(m) && w > 0));
+  const candidates = [];
+  const newItems = library.filter((e) => !libraryOwned(e, exercises));
+  for (const [items, isNew] of [[exercises, false], [newItems, true]]) for (const exercise of items) {
     const sessionsDone = history.sessionsByExercise.get(exercise.id);
-    if (!sessionsDone || inWorkout.has(exercise.id) || !allow(exercise)) continue;
-    const shares = history.sharesOf(exercise.id);
+    if ((!isNew && !sessionsDone?.length) || inWorkout.has(exercise.id) || !allow(exercise)) continue;
+    if (suggestionDismissed(exercise, gymId) || (isNew && suggestionDismissed(prefs.libraryDismissals?.[libraryKey(exercise)], gymId))) continue;
+    const muscle = primaryMuscleFor(exercise);
+    const core = isCore(muscle);
+    if (core && (!enough || recentCore)) continue;
+    if (isNew && (core || !onDay(muscle) || (usual.get(muscle) ?? 0) <= (done.get(muscle) ?? 0))) continue;
+    const shares = muscleShares(exercise);
     let score = 0;
     let total = 0;
     for (const [m, w] of shares) {
@@ -1272,23 +1368,40 @@ export function suggestExercises({ history, params, exercises, sets, now, pastWo
     }
     score /= total;
     if (score < 0.5) continue;
-    const muscle = shares.keys().next().value;
-    const sessions = sessionsDone.filter((s) => s.t >= now - 90 * DAY_MS).length;
-    const cur = best.get(muscle);
-    if (!cur || sessions > cur.sessions) {
-      best.set(muscle, { score: Math.max(score, cur?.score ?? 0), exercise, sessions, muscle });
-    } else {
-      cur.score = Math.max(cur.score, score);
-    }
+    candidates.push({ score, exercise, muscle, core, isNew,
+      boost: early && onDay(muscle) && isCompound(exercise) ? 1 : 0,
+      sessions: sessionsDone?.filter((s) => s.t >= now - 90 * DAY_MS).length ?? 0 });
   }
-  return [...best.values()]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map(({ exercise, muscle }) => ({
-      exercise,
-      muscle,
-      done: Math.round(done.get(muscle) ?? 0),
-      usual: Math.max(1, Math.round(Math.max(floorOf(muscle), usual.get(muscle) ?? 0))),
-      perWorkout,
-    }));
+  // One owned exercise per muscle: the one done most often (a compound first
+  // while compounds are boosted), so a staple isn't displaced by a rarely
+  // used variant. The muscle ranks by its best score.
+  const byMuscle = new Map();
+  for (const c of candidates.filter((x) => !x.isNew)) {
+    const cur = byMuscle.get(c.muscle);
+    if (!cur) { byMuscle.set(c.muscle, { ...c }); continue; }
+    const better = c.boost - cur.boost || c.sessions - cur.sessions;
+    const score = Math.max(cur.score, c.score);
+    if (better > 0) byMuscle.set(c.muscle, { ...c, score, boost: Math.max(cur.boost, c.boost) });
+    else { cur.score = score; cur.boost = Math.max(cur.boost, c.boost); }
+  }
+  const ranked = [...byMuscle.values()]
+    .sort((a, b) => Number(a.core) - Number(b.core) || b.boost - a.boost || b.score - a.score);
+  const row = ({ exercise, muscle, isNew }) => ({ exercise, muscle, isNew,
+    done: Math.round(done.get(muscle) ?? 0),
+    usual: Math.max(1, Math.round(Math.max(floorOf(muscle), usual.get(muscle) ?? 0))),
+    perWorkout });
+  const selected = [];
+  let hasCore = false;
+  for (const c of ranked) {
+    if (selected.length >= Math.min(3, limit)) break;
+    if (c.core && hasCore) continue;
+    hasCore ||= c.core;
+    selected.push(row(c));
+  }
+  // At most one New exercise, as an extra row after the usual picks, never
+  // in place of one: variety without losing the staples.
+  const fresh = candidates.filter((x) => x.isNew)
+    .sort((a, b) => b.boost - a.boost || b.score - a.score)[0];
+  if (fresh) selected.push(row(fresh));
+  return selected;
 }

@@ -2,21 +2,23 @@ import { getAll, getMeta, setMeta, replaceAllData } from './db.js';
 import { showSheet, showToast, emit, formatDateLong } from './utils.js';
 import { runDataMigrations } from './migrations.js';
 import { getStoredPassphrase, decryptSnapshot, isEncryptedBackup } from './crypto.js';
+import { getPrefs } from './prefs.js';
 import { BACKUP_VERSION, validateSnapshot } from './validate.js';
 
 // Device-local copy of the data as it stood before the last restore.
 const RECOVERY_KEY = 'pre-restore-data';
 
 export async function buildSnapshot() {
-  const [exercises, workouts, sets] = await Promise.all([
-    getAll('exercises'), getAll('workouts'), getAll('sets'),
+  const [exercises, workouts, sets, prefs] = await Promise.all([
+    getAll('exercises'), getAll('workouts'), getAll('sets'), getPrefs(),
   ]);
   return {
+    // v5 includes user prefs; appMeta caches and device settings stay local.
     // v4 drops the mood + medication stores. Older backups may still carry
     // stateOfMind / medications / doseEvents; restore simply ignores them.
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
-    exercises, workouts, sets,
+    exercises, workouts, sets, prefs,
   };
 }
 
@@ -100,6 +102,7 @@ async function replaceWith(snapshot) {
     exercises: snapshot.exercises,
     workouts: snapshot.workouts,
     sets: snapshot.sets,
+    prefs: snapshot.prefs ?? {},
   });
 
   // A restored backup can predate the one-time cleanups (old cardio/"Other"

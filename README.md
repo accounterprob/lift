@@ -40,6 +40,13 @@ Weight steps up one notch when you hit every goal last time and nothing felt
 Hard, never more than one step above last time. The model tunes itself to your
 history on the device.
 
+**Gyms and machine limits:** Pick a gym beside the workout title. New workouts
+reuse the last finished workout’s gym; older workouts use your default gym.
+In Edit Exercise, set a max weight for each gym (blank means no limit). Working
+goals, warm-ups, and autofills stay within that max. When a goal would exceed
+it, Lift adds one rep instead; hitting a recorded goal at the max also earns
+one extra rep. Gyms and limits travel with your backups.
+
 **Reps** are your own: today's previous set of that exercise, else that set
 last time. Your reps barely change with the weight, so the model's rep count
 missed far more often (replay of 1,091 past sets, 2026-11-09: reps within 1

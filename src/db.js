@@ -1,7 +1,7 @@
 const DB_NAME = 'lift';
 // Schema version. Must only ever INCREASE — opening with a number lower than a
 // device has already used makes IndexedDB refuse to open the database.
-// v5 adds appMeta, device settings that are deliberately NOT user data.
+// v5 adds appMeta for device settings; its prefs entry now holds backed-up user preferences.
 // v7 drops the mood + medication stores (stateOfMind, medications, and the
 // older doseEvents) — Lift is workouts only.
 const DB_VERSION = 7;
@@ -12,7 +12,7 @@ const RETIRED_STORES = ['stateOfMind', 'medications', 'doseEvents'];
 // Every object store holding user data, so clear/replace operations can't
 // forget one. Deliberately excludes appMeta: it holds device-local state (and,
 // on older installs, the passphrase for old encrypted backups) that a restore
-// must not replace.
+// must not replace. The prefs entry is the exception, restored explicitly.
 export const ALL_STORES = ['exercises', 'workouts', 'sets'];
 
 let _db = null;
@@ -53,7 +53,7 @@ export function openDB() {
         s.createIndex('exerciseId', 'exerciseId', { unique: false });
       }
       // Device-local settings (the backup passphrase, the goal model's
-      // calibration). Kept out of ALL_STORES so backup/restore never touches it.
+      // calibration) plus user prefs. Only prefs is included in backup/restore.
       if (!db.objectStoreNames.contains('appMeta')) {
         db.createObjectStore('appMeta', { keyPath: 'key' });
       }
@@ -177,7 +177,8 @@ export async function clearAll() {
  * is emptied). If any record is invalid, runTx aborts the transaction so the
  * existing data is never left half-erased. */
 export async function replaceAllData(rowsByStore) {
-  return runTx(ALL_STORES, (tx) => {
+  return runTx([...ALL_STORES, 'appMeta'], (tx) => {
+    tx.objectStore('appMeta').put({ key: 'prefs', value: rowsByStore.prefs ?? {} });
     for (const name of ALL_STORES) {
       const store = tx.objectStore(name);
       store.clear();

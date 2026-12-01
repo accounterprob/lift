@@ -98,7 +98,7 @@ export function muscleChipsHtml(exercises, active) {
     .join('');
 }
 
-const SEEDS = [
+export const SEEDS = [
   // Chest
   ['Bench Press (Barbell)', 'Chest', 'Barbell'],
   ['Bench Press (Dumbbell)', 'Chest', 'Dumbbell'],
