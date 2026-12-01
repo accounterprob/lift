@@ -327,7 +327,8 @@ function renderActive(parent, workout) {
         .slice(0, 6)
         .map((w) => w.id)
       : [];
-    const suggested = goalHistory && calibration
+    // "Not today" hides a suggestion for the rest of this workout only.
+    const computeSuggested = () => (goalHistory && calibration
       ? suggestExercises({
         history: goalHistory,
         params: calibration.params,
@@ -336,16 +337,28 @@ function renderActive(parent, workout) {
         now: Date.now(),
         pastWorkoutIds, prefs, day, gymId: gymForWorkout(prefs, workout)?.id,
         anyDayMuscle: (m) => dayForMuscle(m) == null,
-        allow: (e) => !day || [day, null].includes(dayForMuscle(primaryMuscleFor(e))),
+        allow: (e) => (!day || [day, null].includes(dayForMuscle(primaryMuscleFor(e))))
+          && !(workout.skipSuggest ?? []).includes(e.id),
       })
-      : [];
-    openExercisePicker(allExercises, setCountByExercise, suggested, async (selectedIds) => {
+      : []);
+    const pickerOptions = {
+      // After a dismissal: re-rank so the next-best pick takes the slot.
+      async recompute() {
+        prefs = await getPrefs();
+        return computeSuggested();
+      },
+      async skipToday(id) {
+        workout.skipSuggest = [...new Set([...(workout.skipSuggest ?? []), id])];
+        await trackedPut('workouts', { ...workout });
+      },
+    };
+    openExercisePicker(allExercises, setCountByExercise, computeSuggested(), async (selectedIds) => {
       await runChange(async () => {
         await addExercisesToWorkout(workout, sets, selectedIds);
         historyReady = null;
         await reload();
       });
-    }, gymForWorkout(prefs, workout));
+    }, gymForWorkout(prefs, workout), pickerOptions);
   });
 
   async function closeWorkout(discard) {
@@ -1340,7 +1353,12 @@ export async function finishWorkout(workout, sets, exercises = null) {
 
 // ----------------- Exercise picker sheet -----------------
 
-function openExercisePicker(allExercises, setCountByExercise, suggested, onConfirm, gym) {
+/** Three-dot "more" glyph for a row's options button. */
+function moreIcon() {
+  return '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+}
+
+function openExercisePicker(allExercises, setCountByExercise, suggested, onConfirm, gym, options = {}) {
   let selected = new Set();
   let search = '';
   let category = null;
@@ -1421,7 +1439,7 @@ function openExercisePicker(allExercises, setCountByExercise, suggested, onConfi
                     <div class="row-subtitle">${e.equipment ? `${esc(e.equipment)} · ` : ''}${esc(muscle)} · ${done} of your usual ${usual} set${usual === 1 ? '' : 's'}${perWorkout ? ' today' : ' this week'}</div>
                   </div>
                   <div class="row-trailing trailing-stack">${selected.has(e.id) ? checkmarkBlue() : ''}</div>
-                </button><button class="suggestion-dismiss btn-text" data-dismiss="${e.id}" aria-label="Not for me: ${esc(e.name)}">Not for me</button></div>
+                </button><button class="menu suggestion-more" data-dismiss="${e.id}" aria-label="Options for ${esc(e.name)}">${moreIcon()}</button></div>
               `).join('')}</div>
              <div class="section">All Exercises</div>`
           : '';
@@ -1443,36 +1461,43 @@ function openExercisePicker(allExercises, setCountByExercise, suggested, onConfi
         if (!button) return;
         const item = suggested.find((x) => x.exercise.id === button.dataset.dismiss);
         if (!item) return;
+        const choice = (key, title, sub) => `<button class="list-row button" data-choice="${key}">
+          <div class="row-main"><div class="row-title choice-title">${title}</div><div class="row-subtitle">${sub}</div></div></button>`;
         showSheet({
-          html: `<div class="sheet-header"><button class="btn-text" id="dismiss-done">Cancel</button><div class="title">Not for me</div><span></span></div>
+          html: `<div class="sheet-header"><button class="btn-text" id="dismiss-done">Cancel</button><div class="title">Suggestion</div><span></span></div>
             <div class="sheet-content"><div class="section">${esc(item.exercise.name)}</div><div class="form-section">
-              <button class="list-row button" data-choice="never">Never suggest</button>
-              <button class="list-row button" data-choice="gym">Not at ${esc(gym?.name ?? 'this gym')}</button>
+              ${choice('today', 'Not today', 'Hide it for the rest of this workout')}
+              ${choice('gym', `Not at ${esc(gym?.name ?? 'this gym')}`, 'Stop suggesting it at this gym')}
+              ${choice('never', 'Never suggest', item.isNew ? 'It won\u2019t come up again' : 'Turn it back on in Edit Exercise')}
             </div></div>`,
-          onMount(options, close) {
-            options.querySelector('#dismiss-done').onclick = close;
-            for (const btn of options.querySelectorAll('[data-choice]')) btn.onclick = async () => {
+          onMount(sheetEl, close) {
+            sheetEl.querySelector('#dismiss-done').onclick = close;
+            for (const btn of sheetEl.querySelectorAll('[data-choice]')) btn.onclick = async () => {
               btn.disabled = true;
               try {
-                const prefs = await getPrefs();
-                const key = libraryKey(item.exercise);
-                const value = { ...(item.isNew ? prefs.libraryDismissals?.[key] : item.exercise) };
-                if (btn.dataset.choice === 'never') value.noSuggest = true;
-                else value.noSuggestAt = [...new Set([...(value.noSuggestAt ?? []), gym.id])];
-                if (item.isNew) {
-                  prefs.libraryDismissals = { ...prefs.libraryDismissals, [key]: value };
-                  await savePrefs(prefs);
+                if (btn.dataset.choice === 'today') {
+                  await options.skipToday?.(item.exercise.id);
                 } else {
-                  await put('exercises', value);
-                  Object.assign(item.exercise, value);
+                  const prefs = await getPrefs();
+                  const key = libraryKey(item.exercise);
+                  const value = { ...(item.isNew ? prefs.libraryDismissals?.[key] : item.exercise) };
+                  if (btn.dataset.choice === 'never') value.noSuggest = true;
+                  else value.noSuggestAt = [...new Set([...(value.noSuggestAt ?? []), gym.id])];
+                  if (item.isNew) {
+                    prefs.libraryDismissals = { ...prefs.libraryDismissals, [key]: value };
+                    await savePrefs(prefs);
+                  } else {
+                    await put('exercises', value);
+                    Object.assign(item.exercise, value);
+                  }
                 }
-                suggested = suggested.filter((x) => x !== item);
+                suggested = (await options.recompute?.()) ?? suggested.filter((x) => x !== item);
                 selected.delete(item.exercise.id);
                 addBtn.disabled = selected.size === 0;
                 addBtn.textContent = selected.size === 0 ? 'Add' : `Add (${selected.size})`;
                 close();
                 renderList();
-              } catch (err) { showToast(`Could not save preference: ${err.message}`); btn.disabled = false; }
+              } catch (err) { showToast(`Could not save: ${err.message}`); btn.disabled = false; }
             };
           },
         });

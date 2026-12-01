@@ -1649,5 +1649,11 @@ body:has(.calc-fab) .toast {
 .suggestion-row { display: flex; align-items: center; border-bottom: 0.5px solid var(--separator); }
 .suggestion-row:last-child { border-bottom: 0; }
 .suggestion-row > .list-row { flex: 1; min-width: 0; border-bottom: 0; }
-.suggestion-dismiss { flex-shrink: 0; font-size: 12px; padding: 12px 10px; color: var(--text-secondary); }
+.suggestion-row { background: var(--bg); }
+.suggestion-more {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; margin-right: 6px; border-radius: 9999px;
+  flex-shrink: 0; color: var(--text-secondary);
+}
+.choice-title { font-weight: 600; }
 #ce-max { max-width: 100px; }
