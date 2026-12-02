@@ -114,9 +114,10 @@ test('the Career page comes through like the other apps', () => {
 test('calendar days start today, and a day lays out like a timeline', () => {
   const cal = snap().calendar;
   assert.deepEqual(calendarDays(cal, '2026-11-29').map((d) => d.date), ['2026-11-29', '2026-11-30', '2026-12-01']);
-  // A copy from two days ago: today is its last day; earlier days are gone. Past its end: today, empty.
-  assert.deepEqual(calendarDays(cal, '2026-12-01').map((d) => d.date), ['2026-12-01']);
-  assert.deepEqual(calendarDays(cal, '2026-12-05'), [{ date: '2026-12-05', events: [] }]);
+  // Past days stay (Home steps back into them); a day the copy lacks is added, empty, in date order.
+  assert.deepEqual(calendarDays(cal, '2026-12-01').map((d) => d.date), ['2026-11-29', '2026-11-30', '2026-12-01']);
+  assert.deepEqual(calendarDays(cal, '2026-12-05').map((d) => d.date), ['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-05']);
+  assert.deepEqual(calendarDays(cal, '2026-11-20')[0], { date: '2026-11-20', events: [] });
   assert.equal(calendarDays(null), null);
   assert.equal(normalizeStored({ todo: [], calendar: cal }).calendar.days.length, 3);
   const ev = (title, start, end) => ({ title, allDay: false, start, end });

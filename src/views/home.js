@@ -100,13 +100,15 @@ function calendarBlock(view) {
   calEvents = [];
   const today = localDay(), days = calendarDays(view.calendar, today);
   if (!days) return '<div class="section">Today</div><div class="life-empty">Your calendar shows here once Life on your Mac sends it. Tap Update.</div>';
-  let i = days.findIndex((d) => d.date === calSel); if (i < 0) i = 0;
+  const t0 = days.findIndex((d) => d.date === today);
+  const tomorrow = (() => { const x = new Date(`${today}T12:00:00`); x.setDate(x.getDate() + 1); return localDay(x); })();
+  let i = calSel ? days.findIndex((d) => d.date === calSel) : t0; if (i < 0) i = t0;
   const day = days[i], date = new Date(`${day.date}T12:00:00`), extra = view.calendar.today?.date === day.date ? view.calendar.today : null;
   const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes(), nowHM = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const L = dayLayout(day.events, view.calendar.range || undefined), px = (m) => ((m - L.from) / 60) * HOUR;
   calHours = (L.to - L.from) / 60;
   const hours = []; for (let h = Math.ceil(L.from / 60); h <= Math.floor(L.to / 60); h++) hours.push(`<div class="tl-hour" style="top:${px(h * 60)}px"><span>${hourLabel(h)}</span></div>`);
-  const placed = i === 0 ? placedKeys(view.calendar, today) : new Set();
+  const isToday = i === t0, placed = isToday ? placedKeys(view.calendar, today) : new Set();
   const evs = L.timed.map((x) => {
     const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 16), size = h < 30 ? 'short' : h < 50 ? 'mid' : '';
     const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
@@ -121,14 +123,14 @@ function calendarBlock(view) {
   }).join('');
   // A to-do that was "later" when the Mac saved the copy is due once its time passes.
   const groups = {};
-  for (const t of (i === 0 && extra ? extra.todos : [])) if (toMin(t.at) >= L.from && toMin(t.at) <= L.to) (groups[t.at] ||= []).push({ ...t, due: t.due || t.at <= nowHM });
+  for (const t of (isToday && extra ? extra.todos : [])) if (toMin(t.at) >= L.from && toMin(t.at) <= L.to) (groups[t.at] ||= []).push({ ...t, due: t.due || t.at <= nowHM });
   const marks = Object.entries(groups).map(([at, ts]) => `<div class="tl-mark" style="top:${px(toMin(at))}px">${ts.map((t) =>
     `<span class="tl-todo${t.due ? ' due' : ''}" data-app="${esc(t.app)}"><i></i>${esc(t.title)}<small>${esc(shortClock(at))}</small></span>`).join('')}</div>`).join('');
-  const now = i === 0 && nowM >= L.from && nowM <= L.to ? `<div class="tl-now" style="top:${px(nowM)}px"><span>${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span></div>` : '';
+  const now = isToday && nowM >= L.from && nowM <= L.to ? `<div class="tl-now" style="top:${px(nowM)}px"><span>${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span></div>` : '';
   const allDay = L.allDay.length ? `<div class="tl-allday"><span>all-day</span><div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, day.date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}</div></div>` : '';
   return `<div class="life-cal-head"><div><div class="life-cal-name">${esc(date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
-      <div class="life-cal-day"><span>${esc(date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase())}</span><b${i === 0 ? ' class="today"' : ''}>${date.getDate()}</b>${i === 1 ? '<em>Tomorrow</em>' : ''}</div></div>
-    <div class="life-cal-nav"><button class="life-pill" data-calday="${esc(days[i - 1]?.date || '')}" ${i ? '' : 'disabled'} aria-label="Previous day">‹</button><button class="life-pill" data-calday="" ${i ? '' : 'disabled'}>Today</button><button class="life-pill" data-calday="${esc(days[i + 1]?.date || '')}" ${days[i + 1] ? '' : 'disabled'} aria-label="Next day">›</button></div></div>
+      <div class="life-cal-day"><span>${esc(date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase())}</span><b${isToday ? ' class="today"' : ''}>${date.getDate()}</b>${day.date === tomorrow ? '<em>Tomorrow</em>' : ''}</div></div>
+    <div class="life-cal-nav"><button class="life-pill" data-calday="${esc(days[i - 1]?.date || '')}" ${i ? '' : 'disabled'} aria-label="Previous day">‹</button><button class="life-pill" data-calday="" ${isToday ? 'disabled' : ''}>Today</button><button class="life-pill" data-calday="${esc(days[i + 1]?.date || '')}" ${days[i + 1] ? '' : 'disabled'} aria-label="Next day">›</button></div></div>
     <div class="life-cal">${day.events.length ? '' : '<div class="life-empty">Nothing on your calendar.</div>'}${allDay}<div class="tl" style="height:${px(L.to) + 10}px">${hours.join('')}<div class="tl-events">${evs}${marks}</div>${now}</div></div>`;
 }
 

@@ -80,11 +80,13 @@ export function calendarOf(c) {
     } : null,
   };
 }
-/** The days Home can show, as of today (the copy may be days old): today first (empty if the copy lacks it), then later days. */
+/** Every day in the copy, oldest first (the Mac sends the past 2 weeks and the next 7 days), with today added (empty)
+ * if the copy lacks it. Home starts on today; ‹ › step back into past days too (Colin, 2026-12-01). */
 export function calendarDays(cal, today = localDay()) {
   if (!cal) return null;
-  const days = cal.days.filter((d) => d.date >= today);
-  return days[0]?.date === today ? days : [{ date: today, events: [] }, ...days];
+  const days = cal.days.slice();
+  if (!days.some((d) => d.date === today)) days.push({ date: today, events: [] });
+  return days.sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 const mins = (hm) => { const [h, m] = String(hm).split(':').map(Number); return h * 60 + (m || 0); };
 /** One day as a timeline (like Apple Calendar's Day view): timed events with start/finish minutes and a column where
