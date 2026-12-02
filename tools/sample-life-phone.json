@@ -59,7 +59,7 @@
             "location": ""
           },
           {
-            "title": "Example class",
+            "title": "Study",
             "calendar": "Classes",
             "color": "#376693",
             "allDay": false,
@@ -106,8 +106,15 @@
         }
       ],
       "study": [
-        "Example 101 \u00b7 12 points left"
-      ]
+        {
+          "key": "study|study:x:2026-11-29",
+          "label": "Example 101 \u00b7 12 points left"
+        },
+        {
+          "label": "no key"
+        }
+      ],
+      "studyAt": "09:30"
     }
   },
   "books": [

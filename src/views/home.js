@@ -1,7 +1,7 @@
 import { esc } from '../utils.js';
 import {
   SNAP_KEY, OPS_KEY, SENT_KEY, NAMES, normalizeStored, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
-  makeOp, changesFile, relTime, isStale, sentLabel, localDay, calendarDays, dayLayout, clock12, ink,
+  makeOp, changesFile, relTime, isStale, sentLabel, localDay, calendarDays, dayLayout, clock12, ink, placedKeys,
 } from '../life-home.js';
 
 // Life's Home: the Mac's to-dos (hiding one or Nothing to add goes back to the Mac with Send), the calendar
@@ -51,8 +51,10 @@ function draw(ctx) {
 }
 
 function todoRows(view) {
-  if (!view.todo.length) return '<div class="life-empty">All caught up.</div>';
+  const placed = placedKeys(view.calendar); // Study's classes shown in today's Study block
+  if (!view.todo.some((r) => !placed.has(r.key))) return '<div class="life-empty">All caught up.</div>';
   return view.todo.map((r, i) => {
+    if (placed.has(r.key)) return '';
     const main = r.copy ? `<button class="life-pill primary" data-copy="${i}">Copy for Claude</button>` : r.mac ? `<span class="life-mac">${esc(r.mac)}</span>` : '';
     const none = r.noneLabel && r.days.length ? `<button class="life-pill" data-none="${i}">${esc(r.noneLabel)}</button>` : '';
     return `<div class="list-row life-row"><div class="row-main">
@@ -87,14 +89,15 @@ function calendarBlock(view) {
   const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes(), nowHM = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const L = dayLayout(day.events), px = (m) => ((m - L.from) / 60) * HOUR;
   const hours = []; for (let h = L.from / 60; h <= L.to / 60; h++) hours.push(`<div class="tl-hour" style="top:${px(h * 60)}px"><span>${hourLabel(h)}</span></div>`);
-  const study = i === 0 && extra ? extra.study : [];
+  const placed = i === 0 ? placedKeys(view.calendar, today) : new Set();
   const evs = L.timed.map((x) => {
     const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 16), size = h < 30 ? 'short' : h < 50 ? 'mid' : '';
     const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
-    const classes = study.length && e.title === 'Study' && e.end > nowHM && h >= 50 ? `<small class="tl-study">${study.map(esc).join('<br>')}</small>` : '';
+    const classes = placed.size && e.title === 'Study' && e.start === extra.studyAt ? `<div class="tl-study">${extra.study.map((s) => { const k = view.todo.findIndex((r) => r.key === s.key && r.copy);
+      return `<div class="tl-study-row"><span>${esc(s.label)}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}">Copy for Claude</button>` : ''}</div>`; }).join('')}</div>` : '';
     const body = size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc(shortClock(e.start))}</small>`
       : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location].filter(Boolean).join(' · '))}</small>`
-      : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}${classes}`;
+      : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location && !classes ? `<small>${esc(e.location)}</small>` : ''}${classes}`;
     return `<div class="tl-ev${size ? ` ${size}` : ''}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols});width:calc(100% / ${x.cols} - 2px)">${body}</div>`;
   }).join('');
   // A to-do that was "later" when the Mac saved the copy is due once its time passes.

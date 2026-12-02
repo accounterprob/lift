@@ -42,3 +42,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-01 20:33 CT, Opus 5.5:** Home calendar is a one-day timeline (like the Mac's), ‹ Today › through the copy's days; `calendarDays` and `dayLayout` replace `calendarView`. v87.
 
 **2026-12-01 20:40 CT, Opus 5.5:** Home calendar: solid color blocks like a planner (month, weekday + circled date), the Mac's timed to-dos as pills (`calendar.today`: todos + Study's classes in Study blocks). v88.
+
+**2026-12-01 20:46 CT, Opus 5.5:** Home calendar: Study's classes (Mac's `calendar.today.study` + `studyAt`) show inside that Study block with Copy for Claude and leave the To do list (`placedKeys`). v89.

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay, calendarDays, dayLayout, clock12, ink } from '../src/life-home.js';
+import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay, calendarDays, dayLayout, clock12, ink, placedKeys } from '../src/life-home.js';
 
 const SAMPLE = readFileSync(new URL('../tools/sample-life-phone.json', import.meta.url), 'utf8');
 const snap = () => parseSnapshot(SAMPLE).snapshot;
@@ -128,6 +128,11 @@ test('calendar days start today, and a day lays out like a timeline', () => {
   const today = snap().calendar.today;
   assert.equal(today.date, '2026-11-29');
   assert.deepEqual(today.todos, [{ tag: 'Health', app: 'health', title: 'Example timed to-do', at: '20:00', due: false }]); // untimed dropped
-  assert.deepEqual(today.study, ['Example 101 · 12 points left']);
+  assert.deepEqual(today.study, [{ key: 'study|study:x:2026-11-29', label: 'Example 101 · 12 points left' }]); // keyless dropped
+  assert.equal(today.studyAt, '09:30');
+  const c2 = snap().calendar;
+  assert.deepEqual([...placedKeys(c2, '2026-11-29')], ['study|study:x:2026-11-29']);
+  assert.equal(placedKeys(c2, '2026-11-30').size, 0); // a copy from another day places nothing
+  assert.equal(placedKeys({ ...c2, today: { ...c2.today, studyAt: '18:00' } }, '2026-11-29').size, 0); // no Study block then
   assert.deepEqual([ink('#FFCC00'), ink('#376693'), ink('bad')], ['#141414', '#fff', '#fff']);
 });
