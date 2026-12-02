@@ -68,6 +68,7 @@ function draw(ctx, depth = 0) {
 
 function todoRows(view) {
   const placed = placedKeys(view.calendar); // Study's classes shown in today's Study block
+  if (view.calendar?.today?.date === localDay()) (view.calendar.today.allday || []).forEach((k) => placed.add(k)); // no-time to-dos: today's all-day row
   if (!view.todo.some((r) => !placed.has(r.key))) return '<div class="life-empty">All caught up.</div>';
   return view.todo.map((r, i) => {
     if (placed.has(r.key)) return '';
@@ -138,15 +139,17 @@ function calendarBlock(view, W) {
   const near = (d) => { const a = new Date(`${today}T12:00:00`), b = new Date(`${d.date}T12:00:00`); return Math.abs(b - a) <= 7 * 864e5 + 3600e3; };
   // Hours: the Mac's usual waking day, stretched for events in the two weeks around today (older days clip).
   let from = range?.from ?? 420, to = range?.to ?? 1320;
-  days.forEach((d, k) => { if (near(d)) { from = Math.min(from, layouts[k].from); to = Math.max(to, layouts[k].to); } });
+  days.forEach((d, k) => { if (near(d) && d.date >= today) { from = Math.min(from, layouts[k].from); to = Math.max(to, layouts[k].to); } });
   const px = (m) => ((m - from) / 60) * HOUR;
   calHours = (to - from) / 60;
   const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes(), nowHM = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, showNow = t0 >= 0 && nowM >= from && nowM <= to;
   const grid = `grid-template-columns:54px repeat(${days.length}, ${colW}px)`;
   const heads = `<div class="cal-row cal-dh" style="${grid}"><span class="cal-gut"></span>${days.map((x) => { const dt = new Date(`${x.date}T12:00:00`);
     return `<div><span>${esc(dt.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase())}</span><b${x.date === today ? ' class="today"' : ''}>${dt.getDate()}</b>${x.date === tomorrow ? '<em>Tomorrow</em>' : ''}</div>`; }).join('')}</div>`;
-  const adMax = Math.max(0, ...layouts.filter((L, k) => near(days[k])).map((L) => L.allDay.length));
-  const allDay = adMax ? `<div class="cal-row cal-allday" style="${grid};height:${adMax * 22 + 6}px"><span class="cal-gut">all-day</span>${layouts.map((L, k) => `<div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, days[k].date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}</div>`).join('')}</div>` : '';
+  const adKeys = view.calendar.today?.date === today ? view.calendar.today.allday || [] : [];
+  const adTodo = adKeys.map((key) => { const k = view.todo.findIndex((r) => r.key === key); const r = view.todo[k]; return r ? `<div class="tl-adtodo"><i></i><span>${esc(r.title)}</span>${r.copy ? `<button class="tl-copy" data-copy="${k}">Copy</button>` : ''}</div>` : ''; }).join('');
+  const adMax = Math.max(0, ...layouts.map((L, k) => (near(days[k]) ? L.allDay.length + (k === t0 ? adKeys.length : 0) : 0)));
+  const allDay = adMax ? `<div class="cal-row cal-allday" style="${grid};height:${adMax * 22 + 6}px"><span class="cal-gut">all-day</span>${layouts.map((L, k) => `<div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, days[k].date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}${k === t0 ? adTodo : ''}</div>`).join('')}</div>` : '';
   const labels = []; for (let h = Math.ceil(from / 60); h <= Math.floor(to / 60); h++) labels.push(`<span style="top:${px(h * 60)}px">${hourLabel(h)}</span>`);
   const gutter = `<div class="cal-gut tl-gut">${labels.join('')}${showNow ? `<span class="tl-now-label" style="top:${px(nowM)}px">${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span>` : ''}</div>`;
   const lines = `background-position:0 ${px(Math.ceil(from / 60) * 60)}px;--hour:${HOUR}px`;
@@ -158,7 +161,7 @@ function calendarBlock(view, W) {
     for (const t of (isToday && extra ? extra.todos : [])) if (toMin(t.at) >= from && toMin(t.at) <= to) (groups[t.at] ||= []).push({ ...t, due: t.due || t.at <= nowHM });
     const marks = Object.entries(groups).map(([at, ts]) => `<div class="tl-mark" style="top:${px(toMin(at))}px">${ts.map((t) =>
       `<span class="tl-todo${t.due ? ' due' : ''}" data-app="${esc(t.app)}"><i></i>${esc(t.title)}<small>${esc(shortClock(at))}</small></span>`).join('')}</div>`).join('');
-    return `<div class="tl-col${isToday ? ' today' : ''}" style="${lines}">${sleepHTML(sl, px, from, to)}${layouts[k].timed.map((y) => eventHTML(view, y, px, x.date)).join('')}${marks}${isToday && showNow ? `<div class="tl-now" style="top:${px(nowM)}px"></div>` : ''}</div>`;
+    return `<div class="tl-col${isToday ? ' today' : ''}" style="${lines}">${layouts[k].timed.map((y) => eventHTML(view, y, px, x.date)).join('')}${marks}${isToday && showNow ? `<div class="tl-now" style="top:${px(nowM)}px"></div>` : ''}</div>`;
   }).join('');
   return `<div class="life-cal-head"><div class="life-cal-name" id="life-cal-month">${esc(new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
     <div class="life-cal-nav"><button class="life-pill" data-calstep="-1" aria-label="Previous day">‹</button><button class="life-pill" data-calstep="0">Today</button><button class="life-pill" data-calstep="1" aria-label="Next day">›</button></div></div>

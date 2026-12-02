@@ -76,6 +76,7 @@ export function calendarOf(c) {
       ? { from: c.range.from, to: c.range.to } : null,
     today: c.today && DAY.test(c.today.date) ? {
       date: c.today.date,
+      allday: arr(c.today.allday).map(String),
       todos: arr(c.today.todos).filter((t) => t && str(t.title) && HM.test(t.at)).map((t) => ({ tag: str(t.tag), app: str(t.app), title: t.title, at: t.at, due: !!t.due })),
     } : null,
     study: arr(c.study).filter((s) => s && DAY.test(s.date) && HM.test(s.at)).map((s) => ({ date: s.date, at: s.at,
