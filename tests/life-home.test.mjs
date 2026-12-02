@@ -131,6 +131,11 @@ test('calendar days start today, and a day lays out like a timeline', () => {
   assert.deepEqual(today.todos, [{ tag: 'Health', app: 'health', title: 'Example timed to-do', at: '20:00', due: false }]); // untimed dropped
   assert.deepEqual(today.study, [{ key: 'study|study:x:2026-11-29', label: 'Example 101 · 12 points left' }]); // keyless dropped
   assert.equal(today.studyAt, '09:30');
+  assert.deepEqual(snap().calendar.range, { from: 450, to: 1410 });
+  assert.equal(parseSnapshot(JSON.stringify({ ...JSON.parse(SAMPLE), calendar: { ...JSON.parse(SAMPLE).calendar, range: { from: 600, to: 650 } } })).snapshot.calendar.range, null); // too short
+  const ev2 = (title, start, end) => ({ title, allDay: false, start, end });
+  assert.deepEqual((({ from, to }) => [from, to])(dayLayout([ev2('a', '09:00', '10:00')], { from: 450, to: 1410 })), [450, 1410]);
+  assert.deepEqual((({ from, to }) => [from, to])(dayLayout([ev2('early', '06:15', '07:00')], { from: 450, to: 1410 })), [360, 1410]);
   const c2 = snap().calendar;
   assert.deepEqual([...placedKeys(c2, '2026-11-29')], ['study|study:x:2026-11-29']);
   assert.equal(placedKeys(c2, '2026-11-30').size, 0); // a copy from another day places nothing

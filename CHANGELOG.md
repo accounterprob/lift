@@ -50,3 +50,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-01 20:52 CT, Opus 5.5:** Event details: a popup by the tapped event (no dimming; a tap elsewhere or scrolling closes it) with only title, location, notes and link. v92.
 
 **2026-12-01 20:59 CT, Opus 5.5:** Home calendar: Study classes as white cards in the Study block (same as the Mac); now label masks the hour label under it. v93.
+
+**2026-12-01 21:04 CT, Opus 5.5:** Home calendar: day runs over the Mac's `calendar.range` (typical wake to bedtime) and fits the screen once scrolled to the calendar (hour 28-72 px); study cards side by side with a short Copy button. v95.

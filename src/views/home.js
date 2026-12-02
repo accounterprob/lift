@@ -26,7 +26,18 @@ const state = () => {
 // A new edit means there's something unsent again (sending everything again is safe: the Mac skips applied ids).
 const addOp = (fields) => { saveJSON(OPS_KEY, [...loadJSON(OPS_KEY, []), makeOp(fields)]); saveJSON(SENT_KEY, null); };
 
-function draw(ctx) {
+// Size an hour so the day fits the screen once scrolled to the calendar heading (Colin, 2026-12-01: see the whole
+// day without scrolling). Nothing above the timeline depends on the hour size, so one redraw settles it; 28-72 px.
+function fitCalendar(ctx, depth = 0) {
+  const root = ctx.container, head = root.querySelector('.life-cal-head'), tl = root.querySelector('.life-cal .tl');
+  if (!head || !tl || !calHours || depth > 2) return;
+  const cs = getComputedStyle(root), visible = root.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + 16;
+  const above = tl.getBoundingClientRect().top - head.getBoundingClientRect().top;
+  const h = Math.max(28, Math.min(72, Math.floor((visible - above - 12) / calHours)));
+  if (Math.abs(h - HOUR) >= 1) { HOUR = h; const y = root.scrollTop; draw(ctx, depth + 1); root.scrollTop = y; }
+}
+
+function draw(ctx, depth = 0) {
   if (!ctx.isCurrent()) return;
   ctx.setTitle('Home');
   ctx.setBack(null);
@@ -48,6 +59,7 @@ function draw(ctx) {
     <div class="section">Apps</div>
     <div class="life-notes-list">${['study', 'money', 'health', 'career', 'books'].map((k) => headBlock(view, k)).join('')}</div>
   </div>${picker}`;
+  fitCalendar(ctx, depth);
 }
 
 function todoRows(view) {
@@ -76,11 +88,12 @@ function sendBlock(ops) {
 // Calendar (2026-12-01; replaced the Life notes): the Mac's copy, one day as a timeline like Apple Calendar's Day view
 // (Colin: not a list), Today first, ‹ › through the next 7 days. Read-only.
 let calSel = '';
-const HOUR = 48; // px per hour
+let HOUR = 48; // px per hour; fitCalendar sets it so the day fits the screen once scrolled to the calendar
 const hourLabel = (h) => (h === 12 ? 'Noon' : h % 24 === 0 ? '12 AM' : `${h % 12} ${h < 12 ? 'AM' : 'PM'}`);
 const shortClock = (hm) => clock12(hm).replace(':00 ', ' ');
 const toMin = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 // Solid color blocks like a planner (Colin, 2026-12-01, from a screenshot he liked); the Mac's timed to-dos as pills.
+let calHours = 0;
 let calEvents = []; // events drawn, by data-ev index, for the details sheet
 const evRef = (e, date) => calEvents.push({ ...e, date }) - 1;
 function calendarBlock(view) {
@@ -90,15 +103,16 @@ function calendarBlock(view) {
   let i = days.findIndex((d) => d.date === calSel); if (i < 0) i = 0;
   const day = days[i], date = new Date(`${day.date}T12:00:00`), extra = view.calendar.today?.date === day.date ? view.calendar.today : null;
   const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes(), nowHM = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const L = dayLayout(day.events), px = (m) => ((m - L.from) / 60) * HOUR;
-  const hours = []; for (let h = L.from / 60; h <= L.to / 60; h++) hours.push(`<div class="tl-hour" style="top:${px(h * 60)}px"><span>${hourLabel(h)}</span></div>`);
+  const L = dayLayout(day.events, view.calendar.range || undefined), px = (m) => ((m - L.from) / 60) * HOUR;
+  calHours = (L.to - L.from) / 60;
+  const hours = []; for (let h = Math.ceil(L.from / 60); h <= Math.floor(L.to / 60); h++) hours.push(`<div class="tl-hour" style="top:${px(h * 60)}px"><span>${hourLabel(h)}</span></div>`);
   const placed = i === 0 ? placedKeys(view.calendar, today) : new Set();
   const evs = L.timed.map((x) => {
     const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 16), size = h < 30 ? 'short' : h < 50 ? 'mid' : '';
     const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
     const classes = placed.size && e.title === 'Study' && e.start === extra.studyAt ? `<div class="tl-study">${extra.study.map((s) => { const k = view.todo.findIndex((r) => r.key === s.key && r.copy);
       const [name, ...pts] = s.label.split(' · '); // one white card per class (dark text on white: readable on any block color)
-      return `<div class="tl-study-row"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · '))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}">Copy for Claude</button>` : ''}</div>`; }).join('')}</div>` : '';
+      return `<div class="tl-study-row"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · ').replace(/ left today$/, ' left'))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : ''}</div>`; }).join('')}</div>` : '';
     const body = size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), e.location].filter(Boolean).join(' · '))}</small>`
       : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location].filter(Boolean).join(' · '))}</small>`
       : classes ? `<div class="tl-head"><b>${esc(e.title)}</b><small>${esc(time)}</small></div>${classes}`
@@ -242,10 +256,11 @@ function handleClick(ctx, e) {
 
 async function copy(btn, text) {
   if (!text) return;
+  const label = btn.textContent;
   try {
     await navigator.clipboard.writeText(text);
     btn.textContent = 'Copied';
-    setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copy for Claude'; }, 3000);
+    setTimeout(() => { if (btn.isConnected) btn.textContent = label; }, 3000);
   } catch {
     await window.ui.alert("Couldn't copy. Try again.");
   }
