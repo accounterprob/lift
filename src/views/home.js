@@ -277,8 +277,10 @@ function rowHTML(r) {
 function rowInner(r) {
   const track = r.bar != null ? `<div class="life-track"><i style="width:${r.bar}%"></i>${r.mark != null ? `<b style="left:${r.mark}%"></b>` : ''}</div>` : '';
   const inner = `<div class="row-main"><div class="row-title">${esc(r.title)}</div>${r.sub ? `<div class="row-subtitle">${esc(r.sub)}</div>` : ''}${track}</div>${r.value ? `<div class="row-trailing ${r.tone}">${esc(r.value)}</div>` : ''}`;
-  if (!r.items.length) return `<div class="list-row life-detail">${inner}</div>`;
   const items = r.items.map((i) => `<div class="life-item"><div><div>${esc(i.title)}</div>${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</div>${i.value ? `<span>${esc(i.value)}</span>` : ''}</div>`).join('');
+  // A row that opens a tab (Career's path cards): tap goes there; its items always show.
+  if (r.tab) return `<div class="life-xwrap life-go"><button class="list-row life-detail" data-go-tab="${esc(r.tab)}">${inner}<span class="life-chev">${CHEVRON}</span></button>${items ? `<div class="life-items">${items}</div>` : ''}</div>`;
+  if (!r.items.length) return `<div class="list-row life-detail">${inner}</div>`;
   return `<div class="life-xwrap"><button class="list-row life-detail" data-expand aria-expanded="false">${inner}<span class="life-chev">${CHEVRON}</span></button><div class="life-items">${items}</div></div>`;
 }
 
@@ -345,6 +347,7 @@ function handleClick(ctx, e) {
     for (const i of open) { const w = wraps[i]; if (w) { w.classList.add('open'); w.querySelector('[data-expand]')?.setAttribute('aria-expanded', 'true'); } }
     return;
   }
+  if (d.goTab != null && openApp) { const i = (view?.apps?.[openApp]?.tabs || []).findIndex((x) => x.label === d.goTab); if (i >= 0) drawApp(ctx, openApp, i); return; }
   if (d.expand != null) { const open = t.parentElement.classList.toggle('open'); t.setAttribute('aria-expanded', String(open)); return; }
   if (!view) return;
   if (d.copy != null) { copy(t, view.todo[+d.copy]?.copy); return; }

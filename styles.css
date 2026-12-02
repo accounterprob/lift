@@ -1720,7 +1720,7 @@ body:has(.calc-fab) .toast {
 .life-chev svg { width: 14px; height: 14px; }
 .life-xwrap.open .life-chev { transform: rotate(90deg); }
 .life-items { display: none; padding-bottom: 6px; }
-.life-xwrap.open .life-items { display: block; }
+.life-xwrap.open .life-items, .life-go .life-items { display: block; }
 .life-item { display: flex; justify-content: space-between; gap: 12px; padding: 6px 16px 6px 28px; font-size: 14px; }
 .life-item small { color: var(--text-secondary); }
 .life-item > span { flex-shrink: 0; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

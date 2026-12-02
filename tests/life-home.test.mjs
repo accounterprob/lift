@@ -68,7 +68,9 @@ test('app pages: tabs, cards, charts and rows are kept; junk dropped; old array 
   doc.apps = { money: { tabs: [{ label: 'X', sections: [null, { rows: [{ sub: 'no title' }] }, { title: 'Kept', rows: [{ title: 'x', value: 5, bar: 140, tone: 'odd' }] }] }, { label: 'Empty', sections: [] }] } };
   const p = parseSnapshot(JSON.stringify(doc)).snapshot;
   assert.equal(p.apps.money.tabs.length, 1);
-  assert.deepEqual(p.apps.money.tabs[0].sections[0].rows[0], { title: 'x', sub: '', value: '', tone: '', bar: 100, mark: null, items: [] });
+  assert.deepEqual(p.apps.money.tabs[0].sections[0].rows[0], { title: 'x', sub: '', value: '', tone: '', tab: '', bar: 100, mark: null, items: [] });
+  doc.apps = { career: { tabs: [{ label: 'Overview', sections: [{ rows: [{ title: 'Accounting', tab: 'Accounting', items: [{ title: 'Next step' }] }] }] }] } };
+  assert.equal(parseSnapshot(JSON.stringify(doc)).snapshot.apps.career.tabs[0].sections[0].rows[0].tab, 'Accounting', 'a row can open a tab');
   assert.deepEqual(p.apps.study, { sub: '', tabs: [] });
 });
 

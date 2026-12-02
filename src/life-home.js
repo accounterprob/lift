@@ -157,6 +157,7 @@ export function clock12(hm) {
 //     cards?: [{ label, value, unit?, note?, tone?, spark?: [numbers] }],      stat cards (the Mac's metric tiles)
 //     chart?: { unit?, legend?: [names], bars: [{ label, value, stack?: [numbers] }] },   bar chart (stacks share the legend)
 //     rows?: [{ title, sub?, value?, tone?, bar?: 0-100, mark?: 0-100, items?: [{ title, sub?, value? }],  list; items expand
+//              tab?: 'Tab label'   tapping the row opens that tab of the same page (items then always show)
 //              check?: { app, key, done } }] }   a check mark the owner can tap: becomes op 'check' {app, key, done},
 //              which the Mac hands to that app's window.lifeCheck(key, done) (e.g. Books' study sessions)
 //   tone: good | warn | bad. A plain array of sections (the first version) is one untitled tab.
@@ -174,7 +175,7 @@ function section(s) {
     })),
     chart: bars.length ? { unit: str(s.chart.unit), legend: arr(s.chart.legend).map(String).slice(0, 6), bars: bars.map((b) => ({ label: str(b.label), value: num(b.value) ?? 0, stack: arr(b.stack).map((v) => Math.max(0, num(v) ?? 0)).slice(0, 6) })) } : null,
     rows: arr(s.rows).filter((x) => x && str(x.title)).map((x) => ({
-      ...line(x), tone: TONES.has(x.tone) ? x.tone : '', bar: pct(x.bar), mark: pct(x.mark), items: arr(x.items).filter((i) => i && str(i.title)).map(line),
+      ...line(x), tone: TONES.has(x.tone) ? x.tone : '', tab: str(x.tab), bar: pct(x.bar), mark: pct(x.mark), items: arr(x.items).filter((i) => i && str(i.title)).map(line),
       ...(str(x.check?.app) && str(x.check?.key) ? { check: { app: x.check.app, key: x.check.key, done: !!x.check.done } } : {}),
     })),
   };
