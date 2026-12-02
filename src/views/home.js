@@ -1,11 +1,11 @@
 import { esc } from '../utils.js';
 import {
-  SNAP_KEY, OPS_KEY, SENT_KEY, AREAS, NAMES, normalizeStored, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
-  makeOp, changesFile, relTime, isStale, sentLabel, localDay,
+  SNAP_KEY, OPS_KEY, SENT_KEY, NAMES, normalizeStored, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
+  makeOp, changesFile, relTime, isStale, sentLabel, localDay, calendarView, clock12,
 } from '../life-home.js';
 
-// Life's Home: the Mac's to-dos (hiding one or Nothing to add goes back to the Mac with Send), notes per area,
-// Books, and each app's page. Logic and file formats: src/life-home.js.
+// Life's Home: the Mac's to-dos (hiding one or Nothing to add goes back to the Mac with Send), the calendar
+// (Today, Next 7 days; read-only), and a heading per app that opens its page. Logic and file formats: src/life-home.js.
 
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -44,8 +44,9 @@ function draw(ctx) {
     <div class="section">To do</div>
     <div class="list life-todo">${todoRows(view)}</div>
     ${sendBlock(ops)}
-    <div class="section">Notes</div>
-    <div class="life-notes-list">${AREAS.map(([key, name]) => notesBlock(view, key, name)).join('')}${headBlock(view, 'career')}${headBlock(view, 'books')}</div>
+    ${calendarBlock(view)}
+    <div class="section">Apps</div>
+    <div class="life-notes-list">${['study', 'money', 'health', 'career', 'books'].map((k) => headBlock(view, k)).join('')}</div>
   </div>${picker}`;
 }
 
@@ -70,17 +71,26 @@ function sendBlock(ops) {
   return `<div class="life-send"><button class="btn-secondary" data-act="send">${esc(label)}</button><p>${hint}</p></div>`;
 }
 
-// Every note shows, title + its one-line short; no Read all toggle (Colin, 2026-11-30: he never opened them).
-function notesBlock(view, key, name) {
-  const { good, improve } = view.notes[key] || { good: [], improve: [] };
-  const line = (i) => (i.short || i.detail) ? `<span>${esc(i.short || i.detail)}</span>` : '';
-  const part = (list, cls, label) => (list.length ? `<h4 class="${cls}">${label}</h4><ul>${list.map((i) => `<li><b>${esc(i.title)}</b>${line(i)}</li>`).join('')}</ul>` : '');
-  const body = good.length + improve.length ? part(good, 'good', 'Doing well') + part(improve, 'improve', 'Work on next') : '<p class="life-none">No notes yet.</p>';
-  return `<div class="life-notes" data-app="${key}">${areaHead(view, key, name)}${body}</div>`;
+// Calendar (2026-12-01; replaced the Life notes): the Mac's copy of Today and the next 7 days, read-only.
+function calendarBlock(view) {
+  const cal = calendarView(view.calendar);
+  if (!cal) return '<div class="section">Today</div><div class="life-empty">Your calendar shows here once Life on your Mac sends it. Tap Update.</div>';
+  const today = localDay();
+  const now = (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })();
+  const row = (e, day) => {
+    const cls = day === today && !e.allDay ? (e.end <= now ? ' past' : e.start <= now ? ' now' : '') : '';
+    const sub = [e.allDay ? '' : `${clock12(e.start)} to ${clock12(e.end)}`, e.location].filter(Boolean).join(' · ');
+    return `<div class="list-row life-ev${cls}" style="--c:${e.color || 'var(--separator)'}"><div class="life-ev-time">${e.allDay ? 'All day' : esc(clock12(e.start))}</div>
+      <div class="row-main life-ev-main"><div class="row-title">${esc(e.title)}</div>${sub ? `<div class="row-subtitle">${esc(sub)}</div>` : ''}</div></div>`;
+  };
+  const dayName = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return `<div class="section">Today</div>
+    <div class="list">${cal.today.length ? cal.today.map((e) => row(e, today)).join('') : '<div class="life-empty">Nothing on your calendar today.</div>'}</div>
+    <div class="section">Next 7 days</div>
+    ${cal.rest.length ? cal.rest.map((d) => `<div class="life-sub">${esc(dayName(d.date))}</div><div class="list">${d.events.map((e) => row(e, d.date)).join('')}</div>`).join('') : '<div class="list"><div class="life-empty">Nothing else this week.</div></div>'}`;
 }
 
-// Books and Career: just a heading that opens the app's page (no Life notes). Books: Reading / Up next only matter
-// when switching books; Career added 2026-12-01.
+// Each app: a heading that opens its page (the per-app notes went 2026-12-01 to make room for the calendar).
 function headBlock(view, key) {
   return `<div class="life-notes" data-app="${key}">${areaHead(view, key, NAMES[key])}</div>`;
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay } from '../src/life-home.js';
+import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay, calendarView, clock12 } from '../src/life-home.js';
 
 const SAMPLE = readFileSync(new URL('../tools/sample-life-phone.json', import.meta.url), 'utf8');
 const snap = () => parseSnapshot(SAMPLE).snapshot;
@@ -12,8 +12,11 @@ test('parse accepts a Life file and rejects workout backups and junk', () => {
   assert.equal(s.todo[1].copy, null);
   assert.equal(s.todo[1].mac, 'On your Mac');
   assert.deepEqual(s.todo[2].days, ['2026-11-28', '2026-11-29']);
-  assert.equal(s.notes.study.improve.length, 2);
-  assert.deepEqual(s.notes.health, { good: [], improve: [] });
+  assert.equal(s.calendar.days.length, 3);
+  assert.equal(s.calendar.days[0].events[1].start, '09:30');
+  assert.equal(s.calendar.days[2].events.length, 1); // the untitled event is dropped
+  assert.equal(s.calendar.days[2].events[0].color, ''); // a bad color is dropped
+  assert.equal(parseSnapshot(JSON.stringify({ ...JSON.parse(SAMPLE), calendar: undefined })).snapshot.calendar, null);
   assert.match(parseSnapshot(JSON.stringify({ workouts: [], sets: [], exercises: [] })).error, /workout backup/);
   assert.match(parseSnapshot('{nope').error, /can't be read/);
   assert.match(parseSnapshot(JSON.stringify({ kind: 'life-phone', v: 2, todo: [], mine: [], at: '2026-11-29T00:00:00Z' })).error, /isn't a Life file/);
@@ -105,4 +108,19 @@ test('the Career page comes through like the other apps', () => {
   const s = parseSnapshot(JSON.stringify(doc)).snapshot;
   assert.equal(s.apps.career.tabs[0].sections[0].rows[0].items[0].title, 'a@b.c');
   assert.deepEqual(s.apps.books.tabs, []);
+});
+
+test('calendar view is relative to today, and times read as a clock', () => {
+  const cal = snap().calendar;
+  const v = calendarView(cal, '2026-11-29');
+  assert.deepEqual(v.today.map((e) => e.title), ['Example deadline', 'Example class']);
+  assert.deepEqual(v.rest.map((d) => d.date), ['2026-12-01']); // empty days are skipped
+  // A copy from two days ago: today is its last day; earlier days are gone.
+  const later = calendarView(cal, '2026-12-01');
+  assert.deepEqual(later.today.map((e) => e.title), ['Example block']);
+  assert.deepEqual(later.rest, []);
+  assert.deepEqual(calendarView(cal, '2026-12-05'), { today: [], rest: [] });
+  assert.equal(calendarView(null), null);
+  assert.equal(normalizeStored({ todo: [], calendar: cal }).calendar.days.length, 3);
+  assert.deepEqual(['00:15', '09:05', '12:00', '13:30', '24:00'].map(clock12), ['12:15 AM', '9:05 AM', '12:00 PM', '1:30 PM', '12:00 AM']);
 });

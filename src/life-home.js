@@ -6,10 +6,10 @@
 export const SNAP_KEY = 'lifehome.snapshot';
 export const OPS_KEY = 'lifehome.ops';
 export const SENT_KEY = 'lifehome.sentAt';
-export const AREAS = [['study', 'Study'], ['money', 'Money'], ['health', 'Health']];
 export const NAMES = { study: 'Study', money: 'Money', health: 'Health', books: 'Books', career: 'Career' };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const HM = /^\d{2}:\d{2}$/;
 const str = (v) => (typeof v === 'string' ? v : '');
 const arr = (v) => (Array.isArray(v) ? v : []);
 const pad = (n) => String(n).padStart(2, '0');
@@ -33,10 +33,7 @@ export function parseSnapshot(text) {
   if (!doc || doc.kind !== 'life-phone' || doc.v !== 1 || !Array.isArray(doc.todo) || Number.isNaN(Date.parse(doc.at))) {
     return { error: "That isn't a Life file. Pick life-phone.json." };
   }
-  const list = (v) => arr(v).filter((i) => i && str(i.title)).map((i) => ({ title: i.title, short: str(i.short), detail: str(i.detail) }));
-  const notes = {};
   const apps = Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(doc.apps?.[k])]));
-  for (const [key] of AREAS) notes[key] = { good: list(doc.notes?.[key]?.good), improve: list(doc.notes?.[key]?.improve) };
   return {
     snapshot: {
       at: doc.at,
@@ -47,11 +44,39 @@ export function parseSnapshot(text) {
         days: arr(r.days).filter((d) => DAY.test(d)), noneLabel: str(r.noneLabel) || null,
         hide: arr(r.hide).map(String),
       })),
-      notes,
+      calendar: calendarOf(doc.calendar),
       apps,
       books: arr(doc.books).filter((i) => i && str(i.label) && str(i.value)).map((i) => ({ label: i.label, value: i.value, note: str(i.note) })),
     },
   };
+}
+
+// ---------- Calendar (read-only copy of the Mac's Home calendar, 2026-12-01; replaced the Life notes) ----------
+//   calendar: { at, days: [{ date: 'YYYY-MM-DD', events: [{ title, calendar, color: '#RRGGBB', allDay, start: 'HH:MM', end: 'HH:MM', location }] }] }
+// Today plus the next 7 days as of `at`; the Mac already left out the calendars Home hides. null = none sent.
+export function calendarOf(c) {
+  if (!c || typeof c !== 'object' || Number.isNaN(Date.parse(c.at))) return null;
+  return {
+    at: c.at,
+    days: arr(c.days).filter((d) => d && DAY.test(d.date)).map((d) => ({
+      date: d.date,
+      events: arr(d.events).filter((e) => e && str(e.title)).map((e) => ({
+        title: e.title, calendar: str(e.calendar), color: /^#[0-9A-F]{6}$/i.test(e.color) ? e.color : '', allDay: !!e.allDay,
+        start: HM.test(e.start) ? e.start : '', end: HM.test(e.end) ? e.end : '', location: str(e.location),
+      })),
+    })),
+  };
+}
+/** What Home shows, as of today (the copy may be days old): today's events and the later days that have any. */
+export function calendarView(cal, today = localDay()) {
+  if (!cal) return null;
+  const days = cal.days.filter((d) => d.date >= today);
+  return { today: days.find((d) => d.date === today)?.events || [], rest: days.filter((d) => d.date > today && d.events.length) };
+}
+/** '13:05' -> '1:05 PM'; '24:00' (an event running past midnight) -> '12:00 AM'. */
+export function clock12(hm) {
+  const [h, m] = String(hm).split(':').map(Number);
+  return `${h % 12 || 12}:${pad(m || 0)} ${h < 12 || h === 24 ? 'AM' : 'PM'}`;
 }
 
 // ---------- App pages (one format for every Mac app) ----------
@@ -97,7 +122,7 @@ export function appPage(v) {
 /** A snapshot saved by an older version (e.g. app pages as plain section lists) in today's shape. */
 export function normalizeStored(snap) {
   if (!snap || typeof snap !== 'object') return null;
-  return { ...snap, todo: arr(snap.todo), books: arr(snap.books), applied: arr(snap.applied), notes: snap.notes || {},
+  return { ...snap, todo: arr(snap.todo), books: arr(snap.books), applied: arr(snap.applied), calendar: calendarOf(snap.calendar),
     apps: Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(snap.apps?.[k])])) };
 }
 

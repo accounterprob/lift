@@ -1572,11 +1572,13 @@ body:has(.calc-fab) .toast {
 .life-notes-list { margin-bottom: 24px; border-bottom: 1px solid var(--separator); }
 .life-notes { padding: 14px 16px 16px; border-top: 1px solid var(--separator); }
 .life-notes-head { margin-bottom: 4px; font-size: 17px; font-weight: 800; }
-.life-notes h4 { margin: 10px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary); }
-.life-notes ul { margin: 0; padding: 0; list-style: none; }
-.life-notes li { margin: 0 0 8px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
-.life-notes li b { display: block; font-weight: 700; }
-.life-notes li span { display: block; margin-top: 2px; color: var(--text-secondary); }
+/* Calendar on Home (2026-12-01): time, then the event with its calendar's color as a left bar. */
+.life-ev { align-items: flex-start; gap: 12px; }
+.life-ev-time { flex-shrink: 0; width: 4.9em; padding-top: 2px; font-size: 13px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.life-ev-main { min-width: 0; padding-left: 10px; border-left: 3px solid var(--c, var(--separator)); overflow-wrap: anywhere; }
+.life-ev.past { opacity: 0.45; }
+.life-ev.now .life-ev-time { color: var(--text); }
+.life-ev.now .life-ev-time::after { content: "Now"; display: block; font-size: 11px; font-weight: 700; color: var(--accent); }
 .life-facts li { display: flex; gap: 8px; }
 .life-facts li b { display: inline; flex-shrink: 0; }
 .life-facts li span { display: inline; margin: 0; }

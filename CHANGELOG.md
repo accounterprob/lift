@@ -34,3 +34,7 @@ Oldest first. One line per change: time, model, what changed.
 **2026-11-30 19:45 CT, Opus 5.5:** Home tab shows every note (title + one-line short), no Read all toggle; parser keeps the new `short` field. v83.
 
 **2026-11-30 20:12 CT, Opus 5.5:** Life app pages: rows can carry `check` {app, key, done}; tapping the circle records op `check` (latest tap wins, shown right away), and Send is offered on the app page too. Used by Books' Studies.
+
+**2026-12-01 16:52 CT, Opus 5.5:** Home: a Career heading (like Books) opens Life's new Career page.
+
+**2026-12-01 20:28 CT, Opus 5.5:** Home: Today + Next 7 days from the Mac's calendar (life-phone.json `calendar`, read-only) replace the per-app notes; an Apps section lists every app's heading. v86.
