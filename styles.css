@@ -1648,6 +1648,8 @@ body:has(.calc-fab) .toast {
 .tl-todo small { font-weight: 500; color: var(--text-secondary); }
 .tl-todo.due { border-style: solid; }
 .tl-todo.due i { background: var(--a); }
+.tl-adtimed { height: 22px; padding: 0 8px 0 6px; border-radius: 4px; box-shadow: none; }
+.tl-adtimed span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tl-now { position: absolute; left: -4px; right: 0; height: 0; border-top: 2px solid #ea4335; z-index: 2; pointer-events: none; }
 .tl-now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 9999px; background: #ea4335; }
 .tl-gut > .tl-now-label { width: 48px; margin-top: -9px; padding-right: 2px; font-weight: 700; color: #ea4335; background: var(--bg); z-index: 2; } /* covers the hour label it lands on */
