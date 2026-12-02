@@ -98,7 +98,8 @@ export function calendarDays(cal, today = localDay(), withOther = false) {
   if (!cal) return null;
   const days = cal.days.map((d) => ({ ...d, events: d.events.slice() }));
   // The other calendar's events (its pill on): onto their days; a day only it has is added.
-  if (withOther) for (const b of cal.other?.days || []) { const d = days.find((x) => x.date === b.date); if (d) d.events.push(...b.events); else days.push({ date: b.date, events: b.events.slice() }); }
+  const byDate = new Map(days.map((d) => [d.date, d])); // (2026-12-02, speed: was a search through every day per day)
+  if (withOther) for (const b of cal.other?.days || []) { const d = byDate.get(b.date); if (d) d.events.push(...b.events); else days.push({ date: b.date, events: b.events.slice() }); }
   if (!days.some((d) => d.date === today)) days.push({ date: today, events: [] });
   return days.sort((a, b) => (a.date < b.date ? -1 : 1));
 }
