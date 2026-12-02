@@ -52,7 +52,7 @@ export function parseSnapshot(text) {
 }
 
 // ---------- Calendar (read-only copy of the Mac's Home calendar, 2026-12-01; replaced the Life notes) ----------
-//   calendar: { at, days: [{ date: 'YYYY-MM-DD', events: [{ title, calendar, color: '#RRGGBB', allDay, start: 'HH:MM', end: 'HH:MM', location }] }],
+//   calendar: { at, days: [{ date: 'YYYY-MM-DD', events: [{ title, calendar, color: '#RRGGBB', allDay, start: 'HH:MM', end: 'HH:MM', location, notes, url }] }],
 //     today: { date, todos: [{ tag, app, title, at: 'HH:MM', due }], study: [{ key, label }], studyAt: 'HH:MM' } }
 //   today = the Mac's timed to-dos for that day (due now or later), and Study's classes due, placed in the Study block
 //   starting at studyAt (their To do rows, matched by key, show there with Copy instead of in the list).
@@ -66,6 +66,7 @@ export function calendarOf(c) {
       events: arr(d.events).filter((e) => e && str(e.title)).map((e) => ({
         title: e.title, calendar: str(e.calendar), color: /^#[0-9A-F]{6}$/i.test(e.color) ? e.color : '', allDay: !!e.allDay,
         start: HM.test(e.start) ? e.start : '', end: HM.test(e.end) ? e.end : '', location: str(e.location),
+        notes: str(e.notes), url: /^https?:\/\//.test(str(e.url)) ? e.url : '',
       })),
     })),
     today: c.today && DAY.test(c.today.date) ? {

@@ -65,7 +65,9 @@
             "allDay": false,
             "start": "09:30",
             "end": "10:45",
-            "location": "Room 1"
+            "location": "Room 1",
+            "notes": "Example notes",
+            "url": "javascript:alert(1)"
           }
         ]
       },

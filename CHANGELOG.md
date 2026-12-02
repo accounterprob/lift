@@ -44,3 +44,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-01 20:40 CT, Opus 5.5:** Home calendar: solid color blocks like a planner (month, weekday + circled date), the Mac's timed to-dos as pills (`calendar.today`: todos + Study's classes in Study blocks). v88.
 
 **2026-12-01 20:46 CT, Opus 5.5:** Home calendar: Study's classes (Mac's `calendar.today.study` + `studyAt`) show inside that Study block with Copy for Claude and leave the To do list (`placedKeys`). v89.
+
+**2026-12-01 20:49 CT, Opus 5.5:** Home calendar: tapping an event opens a bottom sheet with its details (when, calendar, location, notes, link); locations on every event size. Parser keeps `notes` and web `url`. v91.

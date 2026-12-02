@@ -16,6 +16,7 @@ test('parse accepts a Life file and rejects workout backups and junk', () => {
   assert.equal(s.calendar.days[0].events[1].start, '09:30');
   assert.equal(s.calendar.days[2].events.length, 1); // the untitled event is dropped
   assert.equal(s.calendar.days[2].events[0].color, ''); // a bad color is dropped
+  assert.deepEqual([s.calendar.days[0].events[1].location, s.calendar.days[0].events[1].notes, s.calendar.days[0].events[1].url], ['Room 1', 'Example notes', '']); // non-web url dropped
   assert.equal(parseSnapshot(JSON.stringify({ ...JSON.parse(SAMPLE), calendar: undefined })).snapshot.calendar, null);
   assert.match(parseSnapshot(JSON.stringify({ workouts: [], sets: [], exercises: [] })).error, /workout backup/);
   assert.match(parseSnapshot('{nope').error, /can't be read/);

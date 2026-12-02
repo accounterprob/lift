@@ -81,7 +81,10 @@ const hourLabel = (h) => (h === 12 ? 'Noon' : h % 24 === 0 ? '12 AM' : `${h % 12
 const shortClock = (hm) => clock12(hm).replace(':00 ', ' ');
 const toMin = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 // Solid color blocks like a planner (Colin, 2026-12-01, from a screenshot he liked); the Mac's timed to-dos as pills.
+let calEvents = []; // events drawn, by data-ev index, for the details sheet
+const evRef = (e, date) => calEvents.push({ ...e, date }) - 1;
 function calendarBlock(view) {
+  calEvents = [];
   const today = localDay(), days = calendarDays(view.calendar, today);
   if (!days) return '<div class="section">Today</div><div class="life-empty">Your calendar shows here once Life on your Mac sends it. Tap Update.</div>';
   let i = days.findIndex((d) => d.date === calSel); if (i < 0) i = 0;
@@ -95,10 +98,10 @@ function calendarBlock(view) {
     const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
     const classes = placed.size && e.title === 'Study' && e.start === extra.studyAt ? `<div class="tl-study">${extra.study.map((s) => { const k = view.todo.findIndex((r) => r.key === s.key && r.copy);
       return `<div class="tl-study-row"><span>${esc(s.label)}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}">Copy for Claude</button>` : ''}</div>`; }).join('')}</div>` : '';
-    const body = size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc(shortClock(e.start))}</small>`
+    const body = size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), e.location].filter(Boolean).join(' · '))}</small>`
       : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location].filter(Boolean).join(' · '))}</small>`
       : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location && !classes ? `<small>${esc(e.location)}</small>` : ''}${classes}`;
-    return `<div class="tl-ev${size ? ` ${size}` : ''}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols});width:calc(100% / ${x.cols} - 2px)">${body}</div>`;
+    return `<div class="tl-ev${size ? ` ${size}` : ''}" data-ev="${evRef(e, day.date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols});width:calc(100% / ${x.cols} - 2px)">${body}</div>`;
   }).join('');
   // A to-do that was "later" when the Mac saved the copy is due once its time passes.
   const groups = {};
@@ -106,7 +109,7 @@ function calendarBlock(view) {
   const marks = Object.entries(groups).map(([at, ts]) => `<div class="tl-mark" style="top:${px(toMin(at))}px">${ts.map((t) =>
     `<span class="tl-todo${t.due ? ' due' : ''}" data-app="${esc(t.app)}"><i></i>${esc(t.title)}<small>${esc(shortClock(at))}</small></span>`).join('')}</div>`).join('');
   const now = i === 0 && nowM >= L.from && nowM <= L.to ? `<div class="tl-now" style="top:${px(nowM)}px"><span>${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span></div>` : '';
-  const allDay = L.allDay.length ? `<div class="tl-allday"><span>all-day</span><div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" style="--c:${bg};--ink:${ink(bg)}">${esc(e.title)}</div>`; }).join('')}</div></div>` : '';
+  const allDay = L.allDay.length ? `<div class="tl-allday"><span>all-day</span><div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, day.date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}</div></div>` : '';
   return `<div class="life-cal-head"><div><div class="life-cal-name">${esc(date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
       <div class="life-cal-day"><span>${esc(date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase())}</span><b${i === 0 ? ' class="today"' : ''}>${date.getDate()}</b>${i === 1 ? '<em>Tomorrow</em>' : ''}</div></div>
     <div class="life-cal-nav"><button class="life-pill" data-calday="${esc(days[i - 1]?.date || '')}" ${i ? '' : 'disabled'} aria-label="Previous day">‹</button><button class="life-pill" data-calday="" ${i ? '' : 'disabled'}>Today</button><button class="life-pill" data-calday="${esc(days[i + 1]?.date || '')}" ${days[i + 1] ? '' : 'disabled'} aria-label="Next day">›</button></div></div>
@@ -184,7 +187,27 @@ function drawApp(ctx, key, tab = appTab[key] || 0, keepScroll = false) {
   if (!keepScroll) ctx.container.scrollTop = 0;
 }
 
+// Tapping an event shows its details (Colin, 2026-12-01): title, when, calendar, location, notes. A sheet, no browser dialog.
+const linkify = (text) => esc(text).replace(/https?:\/\/[^\s<>"']+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+function showEvent(e) {
+  document.querySelector('.ev-wrap')?.remove();
+  const date = new Date(`${e.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const wrap = document.createElement('div');
+  wrap.className = 'ev-wrap';
+  wrap.innerHTML = `<div class="ev-sheet" role="dialog" aria-modal="true" aria-labelledby="ev-title" style="--c:${e.color || '#8E8E93'}">
+    <div class="ev-top"><h3 id="ev-title">${esc(e.title)}</h3><button class="ev-x" aria-label="Close">×</button></div>
+    <p class="ev-when">${esc(e.allDay ? `${date} · All day` : `${date} · ${clock12(e.start)} to ${clock12(e.end)}`)}</p>
+    ${e.calendar ? `<p class="ev-cal"><i></i>${esc(e.calendar)}</p>` : ''}
+    ${e.location ? `<p class="ev-loc">${esc(e.location)}</p>` : ''}
+    ${e.notes ? `<div class="ev-notes">${linkify(e.notes)}</div>` : '<p class="ev-none">No notes.</p>'}
+    ${e.url ? `<p class="ev-url"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.url)}</a></p>` : ''}</div>`;
+  wrap.addEventListener('click', (ev) => { if (ev.target === wrap || ev.target.closest('.ev-x')) wrap.remove(); });
+  document.body.append(wrap);
+}
+
 function handleClick(ctx, e) {
+  const evEl = e.target.closest('[data-ev]');
+  if (evEl && !e.target.closest('button') && ctx.isCurrent()) { const x = calEvents[+evEl.dataset.ev]; if (x) showEvent(x); return; }
   const t = e.target.closest('button');
   if (!t || !ctx.isCurrent()) return;
   const { view } = state();
