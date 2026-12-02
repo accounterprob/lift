@@ -1,11 +1,11 @@
 import { esc } from '../utils.js';
 import {
   SNAP_KEY, OPS_KEY, SENT_KEY, NAMES, normalizeStored, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
-  makeOp, changesFile, relTime, isStale, sentLabel, localDay, calendarView, clock12,
+  makeOp, changesFile, relTime, isStale, sentLabel, localDay, calendarDays, dayLayout, clock12,
 } from '../life-home.js';
 
 // Life's Home: the Mac's to-dos (hiding one or Nothing to add goes back to the Mac with Send), the calendar
-// (Today, Next 7 days; read-only), and a heading per app that opens its page. Logic and file formats: src/life-home.js.
+// (a day timeline, Today first; read-only), and a heading per app that opens its page. Logic and file formats: src/life-home.js.
 
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -71,23 +71,34 @@ function sendBlock(ops) {
   return `<div class="life-send"><button class="btn-secondary" data-act="send">${esc(label)}</button><p>${hint}</p></div>`;
 }
 
-// Calendar (2026-12-01; replaced the Life notes): the Mac's copy of Today and the next 7 days, read-only.
+// Calendar (2026-12-01; replaced the Life notes): the Mac's copy, one day as a timeline like Apple Calendar's Day view
+// (Colin: not a list), Today first, ‹ › through the next 7 days. Read-only.
+let calSel = '';
+const HOUR = 48; // px per hour
+const hourLabel = (h) => (h === 12 ? 'Noon' : h % 24 === 0 ? '12 AM' : `${h % 12} ${h < 12 ? 'AM' : 'PM'}`);
 function calendarBlock(view) {
-  const cal = calendarView(view.calendar);
-  if (!cal) return '<div class="section">Today</div><div class="life-empty">Your calendar shows here once Life on your Mac sends it. Tap Update.</div>';
-  const today = localDay();
-  const now = (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })();
-  const row = (e, day) => {
-    const cls = day === today && !e.allDay ? (e.end <= now ? ' past' : e.start <= now ? ' now' : '') : '';
-    const sub = [e.allDay ? '' : `${clock12(e.start)} to ${clock12(e.end)}`, e.location].filter(Boolean).join(' · ');
-    return `<div class="list-row life-ev${cls}" style="--c:${e.color || 'var(--separator)'}"><div class="life-ev-time">${e.allDay ? 'All day' : esc(clock12(e.start))}</div>
-      <div class="row-main life-ev-main"><div class="row-title">${esc(e.title)}</div>${sub ? `<div class="row-subtitle">${esc(sub)}</div>` : ''}</div></div>`;
-  };
-  const dayName = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  return `<div class="section">Today</div>
-    <div class="list">${cal.today.length ? cal.today.map((e) => row(e, today)).join('') : '<div class="life-empty">Nothing on your calendar today.</div>'}</div>
-    <div class="section">Next 7 days</div>
-    ${cal.rest.length ? cal.rest.map((d) => `<div class="life-sub">${esc(dayName(d.date))}</div><div class="list">${d.events.map((e) => row(e, d.date)).join('')}</div>`).join('') : '<div class="list"><div class="life-empty">Nothing else this week.</div></div>'}`;
+  const today = localDay(), days = calendarDays(view.calendar, today);
+  if (!days) return '<div class="section">Today</div><div class="life-empty">Your calendar shows here once Life on your Mac sends it. Tap Update.</div>';
+  let i = days.findIndex((d) => d.date === calSel); if (i < 0) i = 0;
+  const day = days[i], date = new Date(`${day.date}T12:00:00`);
+  const tomorrow = (() => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() + 1); return localDay(d); })();
+  const name = i === 0 ? 'Today' : day.date === tomorrow ? 'Tomorrow' : date.toLocaleDateString('en-US', { weekday: 'long' });
+  const L = dayLayout(day.events), px = (m) => ((m - L.from) / 60) * HOUR;
+  const hours = []; for (let h = L.from / 60; h <= L.to / 60; h++) hours.push(`<div class="tl-hour" style="top:${px(h * 60)}px"><span>${hourLabel(h)}</span></div>`);
+  const evs = L.timed.map((x) => {
+    const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 18), size = h < 34 ? 'short' : h < 58 ? 'mid' : '';
+    const time = `${clock12(e.start)} to ${clock12(e.end)}`;
+    const body = size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc(clock12(e.start))}</small>`
+      : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location].filter(Boolean).join(' · '))}</small>`
+      : `<b>${esc(e.title)}</b>${e.location ? `<small>${esc(e.location)}</small>` : ''}<small>${esc(time)}</small>`;
+    return `<div class="tl-ev${size ? ` ${size}` : ''}" style="--c:${e.color || 'var(--text-secondary)'};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols});width:calc(100% / ${x.cols} - 3px)">${body}</div>`;
+  }).join('');
+  const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes();
+  const now = i === 0 && nowM >= L.from && nowM <= L.to ? `<div class="tl-now" style="top:${px(nowM)}px"><span>${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span></div>` : '';
+  const allDay = L.allDay.length ? `<div class="tl-allday"><span>all-day</span><div>${L.allDay.map((e) => `<div class="tl-chip" style="--c:${e.color || 'var(--text-secondary)'}">${esc(e.title)}</div>`).join('')}</div></div>` : '';
+  return `<div class="life-cal-head"><div><div class="life-cal-name">${esc(name)}</div><div class="life-cal-date">${esc(date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}</div></div>
+    <div class="life-cal-nav"><button class="life-pill" data-calday="${esc(days[i - 1]?.date || '')}" ${i ? '' : 'disabled'} aria-label="Previous day">‹</button><button class="life-pill" data-calday="" ${i ? '' : 'disabled'}>Today</button><button class="life-pill" data-calday="${esc(days[i + 1]?.date || '')}" ${days[i + 1] ? '' : 'disabled'} aria-label="Next day">›</button></div></div>
+    <div class="life-cal">${day.events.length ? '' : '<div class="life-empty">Nothing on your calendar.</div>'}${allDay}<div class="tl" style="height:${px(L.to) + 10}px">${hours.join('')}<div class="tl-events">${evs}</div>${now}</div></div>`;
 }
 
 // Each app: a heading that opens its page (the per-app notes went 2026-12-01 to make room for the calendar).
@@ -168,6 +179,7 @@ function handleClick(ctx, e) {
   const d = t.dataset;
   if (d.act === 'update') { pickFile(ctx); return; }
   if (d.act === 'send') { send(ctx); return; }
+  if (d.calday != null) { calSel = d.calday; draw(ctx); return; }
   if (d.app) { drawApp(ctx, d.app); return; }
   if (d.tabI != null && openApp) { drawApp(ctx, openApp, +d.tabI); return; }
   if (d.checkKey && openApp) {

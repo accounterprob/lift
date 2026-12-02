@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay, calendarView, clock12 } from '../src/life-home.js';
+import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay, calendarDays, dayLayout, clock12 } from '../src/life-home.js';
 
 const SAMPLE = readFileSync(new URL('../tools/sample-life-phone.json', import.meta.url), 'utf8');
 const snap = () => parseSnapshot(SAMPLE).snapshot;
@@ -110,17 +110,19 @@ test('the Career page comes through like the other apps', () => {
   assert.deepEqual(s.apps.books.tabs, []);
 });
 
-test('calendar view is relative to today, and times read as a clock', () => {
+test('calendar days start today, and a day lays out like a timeline', () => {
   const cal = snap().calendar;
-  const v = calendarView(cal, '2026-11-29');
-  assert.deepEqual(v.today.map((e) => e.title), ['Example deadline', 'Example class']);
-  assert.deepEqual(v.rest.map((d) => d.date), ['2026-12-01']); // empty days are skipped
-  // A copy from two days ago: today is its last day; earlier days are gone.
-  const later = calendarView(cal, '2026-12-01');
-  assert.deepEqual(later.today.map((e) => e.title), ['Example block']);
-  assert.deepEqual(later.rest, []);
-  assert.deepEqual(calendarView(cal, '2026-12-05'), { today: [], rest: [] });
-  assert.equal(calendarView(null), null);
+  assert.deepEqual(calendarDays(cal, '2026-11-29').map((d) => d.date), ['2026-11-29', '2026-11-30', '2026-12-01']);
+  // A copy from two days ago: today is its last day; earlier days are gone. Past its end: today, empty.
+  assert.deepEqual(calendarDays(cal, '2026-12-01').map((d) => d.date), ['2026-12-01']);
+  assert.deepEqual(calendarDays(cal, '2026-12-05'), [{ date: '2026-12-05', events: [] }]);
+  assert.equal(calendarDays(null), null);
   assert.equal(normalizeStored({ todo: [], calendar: cal }).calendar.days.length, 3);
+  const ev = (title, start, end) => ({ title, allDay: false, start, end });
+  const L = dayLayout([ev('a', '09:00', '10:00'), ev('b', '09:30', '11:00'), ev('c', '10:00', '10:30'), ev('d', '13:00', '13:05'), { title: 'x', allDay: true }]);
+  assert.deepEqual(L.timed.map((x) => [x.e.title, x.col, x.cols]), [['a', 0, 2], ['b', 1, 2], ['c', 0, 2], ['d', 0, 1]]);
+  assert.equal(L.timed[3].f - L.timed[3].s, 15); // very short events get room for a line
+  assert.deepEqual([L.allDay.length, L.from, L.to], [1, 420, 1320]);
+  assert.deepEqual([dayLayout([ev('early', '05:30', '06:00'), ev('late', '22:00', '23:15')]).from, dayLayout([ev('late', '22:00', '23:15')]).to], [300, 1440]);
   assert.deepEqual(['00:15', '09:05', '12:00', '13:30', '24:00'].map(clock12), ['12:15 AM', '9:05 AM', '12:00 PM', '1:30 PM', '12:00 AM']);
 });

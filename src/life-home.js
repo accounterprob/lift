@@ -67,11 +67,29 @@ export function calendarOf(c) {
     })),
   };
 }
-/** What Home shows, as of today (the copy may be days old): today's events and the later days that have any. */
-export function calendarView(cal, today = localDay()) {
+/** The days Home can show, as of today (the copy may be days old): today first (empty if the copy lacks it), then later days. */
+export function calendarDays(cal, today = localDay()) {
   if (!cal) return null;
   const days = cal.days.filter((d) => d.date >= today);
-  return { today: days.find((d) => d.date === today)?.events || [], rest: days.filter((d) => d.date > today && d.events.length) };
+  return days[0]?.date === today ? days : [{ date: today, events: [] }, ...days];
+}
+const mins = (hm) => { const [h, m] = String(hm).split(':').map(Number); return h * 60 + (m || 0); };
+/** One day as a timeline (like Apple Calendar's Day view): timed events with start/finish minutes and a column where
+ * they overlap (col of cols), all-day events apart, and the hours to draw (7 AM to 10 PM at least). */
+export function dayLayout(events) {
+  const timed = events.filter((e) => !e.allDay && e.start && e.end).map((e) => ({ e, s: mins(e.start), f: Math.max(mins(e.end), mins(e.start) + 15) }))
+    .sort((a, b) => a.s - b.s || b.f - a.f);
+  const out = []; let group = [], ends = [], groupEnd = -1;
+  const flush = () => { group.forEach((x) => { x.cols = ends.length; out.push(x); }); group = []; ends = []; };
+  for (const x of timed) {
+    if (x.s >= groupEnd) flush();
+    let c = ends.findIndex((end) => end <= x.s);
+    if (c < 0) { c = ends.length; ends.push(0); }
+    ends[c] = x.f; x.col = c; group.push(x); groupEnd = Math.max(groupEnd, x.f);
+  }
+  flush();
+  return { allDay: events.filter((e) => e.allDay), timed: out,
+    from: Math.min(7 * 60, ...timed.map((x) => Math.floor(x.s / 60) * 60)), to: Math.max(22 * 60, ...timed.map((x) => Math.ceil(x.f / 60) * 60)) };
 }
 /** '13:05' -> '1:05 PM'; '24:00' (an event running past midnight) -> '12:00 AM'. */
 export function clock12(hm) {
