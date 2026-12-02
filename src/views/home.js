@@ -58,8 +58,7 @@ function draw(ctx, depth = 0) {
   }
   ctx.container.innerHTML = `<div class="life-home">
     <div class="life-status${isStale(view.at) ? ' stale' : ''}"><span>Updated ${esc(relTime(view.at))}</span><button class="life-pill" data-act="update">Update</button></div>
-    <div class="section">To do</div>
-    <div class="list life-todo">${todoRows(view)}</div>
+    ${todoBlock(view)}
     ${sendBlock(ops)}
     ${calendarBlock(view, ctx.container.clientWidth - 32)}
     <div class="section">Apps</div>
@@ -69,10 +68,15 @@ function draw(ctx, depth = 0) {
   fitCalendar(ctx, depth);
 }
 
+// To do shows only when something's left, like the Mac's Home (Colin, 2026-12-02: no "All caught up").
+function todoBlock(view) {
+  const rows = todoRows(view);
+  return rows ? `<div class="section">To do</div><div class="list life-todo">${rows}</div>` : '';
+}
 function todoRows(view) {
   const placed = placedKeys(view.calendar); // Study's classes shown in today's Study block
   if (view.calendar?.today?.date === localDay()) (view.calendar.today.allday || []).forEach((k) => placed.add(k)); // no-time to-dos: today's all-day row
-  if (!view.todo.some((r) => !placed.has(r.key))) return '<div class="life-empty">All caught up.</div>';
+  if (!view.todo.some((r) => !placed.has(r.key))) return '';
   return view.todo.map((r, i) => {
     if (placed.has(r.key)) return '';
     const main = r.copy ? `<button class="life-pill primary" data-copy="${i}">Copy for Claude</button>` : r.mac ? `<span class="life-mac">${esc(r.mac)}</span>` : '';

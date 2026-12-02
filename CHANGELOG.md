@@ -1,5 +1,7 @@
 # Change log
 
+**2026-12-02 13:47 CT, Opus 5.5:** Home: To do (heading and list) shows only when something's left, like the Mac; "All caught up." removed (Colin). The hour gaps Colin saw at the start and end of the day were v118's week-wide hours; v120+ fits the day on screen (checked again at 390x844). v121.
+
 **2026-12-02 13:44 CT, Opus 5.5:** Home calendar (twin of Life's Mac Home): the hours fit the day on screen (first start to last end, at least 8 h; new `fitHours` in `life-home.js`), so its last event reaches the bottom; a swipe that settles on a day with other hours redraws. Colin's phone showed v99 (stale, broken layout); v120 checked at phone size with his real life-phone.json.
 
 **2026-12-02 13:38 CT, Opus 5.5:** Home speed (twin of Life's Mac Home): the calendar strip draws events only for the days near its spot plus the two weeks around today, redrawing when a swipe settles near the edge; the other calendar merges by date lookup. v118, pushed (1c720d5).
