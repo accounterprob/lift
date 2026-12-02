@@ -149,7 +149,7 @@ function calendarBlock(view, W) {
   const adKeys = view.calendar.today?.date === today ? view.calendar.today.allday || [] : [];
   const adTodo = adKeys.map((key) => { const k = view.todo.findIndex((r) => r.key === key); const r = view.todo[k]; return r ? `<div class="tl-adtodo"><i></i><span>${esc(r.title)}</span>${r.copy ? `<button class="tl-copy" data-copy="${k}">Copy</button>` : ''}</div>` : ''; }).join('');
   const adMax = Math.max(0, ...layouts.map((L, k) => (near(days[k]) ? L.allDay.length + (k === t0 ? adKeys.length : 0) : 0)));
-  const allDay = adMax ? `<div class="cal-row cal-allday" style="${grid};height:${adMax * 22 + 6}px"><span class="cal-gut">all-day</span>${layouts.map((L, k) => `<div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, days[k].date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}${k === t0 ? adTodo : ''}</div>`).join('')}</div>` : '';
+  const allDay = adMax ? `<div class="cal-row cal-allday" style="${grid};height:${adMax * 26 + 6}px"><span class="cal-gut">all-day</span>${layouts.map((L, k) => `<div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, days[k].date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}${k === t0 ? adTodo : ''}</div>`).join('')}</div>` : '';
   const labels = []; for (let h = Math.ceil(from / 60); h <= Math.floor(to / 60); h++) labels.push(`<span style="top:${px(h * 60)}px">${hourLabel(h)}</span>`);
   const gutter = `<div class="cal-gut tl-gut">${labels.join('')}${showNow ? `<span class="tl-now-label" style="top:${px(nowM)}px">${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span>` : ''}</div>`;
   const lines = `background-position:0 ${px(Math.ceil(from / 60) * 60)}px;--hour:${HOUR}px`;
@@ -179,7 +179,7 @@ function calNavState(root, sc) {
   const pos = sc.scrollLeft / v.colW, day = v.dates[Math.max(0, Math.min(v.dates.length - 1, Math.round(pos)))];
   calPos = pos;
   const ad = root.querySelector('.cal-allday');
-  if (ad) { let most = 0; for (let k = Math.max(0, Math.floor(pos)); k <= Math.min(v.dates.length - 1, Math.ceil(pos + 1 - 1.05)); k++) most = Math.max(most, ad.children[k + 1]?.children.length || 0); ad.style.height = `${most * 22 + (most ? 6 : 0)}px`; } // only as tall as the days on screen need
+  if (ad) { let most = 0; for (let k = Math.max(0, Math.floor(pos)); k <= Math.min(v.dates.length - 1, Math.ceil(pos + 1 - 1.05)); k++) most = Math.max(most, ad.children[k + 1]?.children.length || 0); ad.style.height = `${most * 26 + (most ? 6 : 0)}px`; } // only as tall as the days on screen need
   const m = root.querySelector('#life-cal-month');
   if (m && day) m.textContent = new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const [prev, today, next] = root.querySelectorAll('.life-cal-nav button');

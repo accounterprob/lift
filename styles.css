@@ -1587,7 +1587,6 @@ body:has(.calc-fab) .toast {
 .cal-dh b.today { color: #fff; background: #1a73e8; }
 .cal-dh em { font-style: normal; font-size: 13px; color: var(--text-secondary); }
 .cal-allday { overflow: clip; } /* clip, not hidden: hidden would unstick the gutter */
-.tl-col.today { background-color: color-mix(in srgb, var(--text) 10%, transparent); }
 .tl-adtodo { display: flex; align-items: center; gap: 6px; min-width: 0; height: 20px; padding: 0 2px 0 6px; font-size: 12px; font-weight: 700; background: var(--bg); border: 1.5px solid var(--text-secondary); border-radius: 4px; }
 .tl-adtodo i { flex-shrink: 0; width: 9px; height: 9px; border: 1.5px solid var(--text-secondary); border-radius: 9999px; }
 .tl-adtodo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
