@@ -145,3 +145,21 @@ test('calendar days start today, and a day lays out like a timeline', () => {
   assert.equal(placedKeys({ ...c2, study: [{ ...c2.study[0], at: '18:00' }] }, '2026-11-29').size, 0); // no Study block then
   assert.deepEqual([ink('#FFCC00'), ink('#376693'), ink('bad')], ['#141414', '#fff', '#fff']);
 });
+
+test("another person's calendar comes apart and joins the days only when asked", () => {
+  const doc = JSON.parse(SAMPLE);
+  doc.calendar.other = { label: 'Pat', color: '#4DC4FD', range: { from: 480, to: 1320 }, days: [{ date: '2026-11-29', events: [{ title: 'Class', calendar: 'Pat', color: '#4DC4FD', allDay: false, start: '08:00', end: '09:00' }] },
+    { date: '2026-12-03', events: [{ title: 'Lab', calendar: 'Pat', start: '10:00', end: '11:00' }] }, { date: 'bad', events: [] }] };
+  const cal = parseSnapshot(JSON.stringify(doc)).snapshot.calendar;
+  assert.equal(cal.other.label, 'Pat');
+  assert.equal(cal.other.days.length, 2);
+  assert.ok(cal.other.days.every((d) => d.events.every((e) => e.other)));
+  assert.deepEqual(cal.other.range, { from: 480, to: 1320 });
+  const off = calendarDays(cal, '2026-11-29'), on = calendarDays(cal, '2026-11-29', true);
+  assert.ok(off.every((d) => d.events.every((e) => !e.other)));
+  assert.equal(on.find((d) => d.date === '2026-11-29').events.filter((e) => e.other).length, 1);
+  assert.ok(on.some((d) => d.date === '2026-12-03'));
+  assert.equal(cal.days.find((d) => d.date === '2026-11-29').events.some((e) => e.other), false); // the copy itself is untouched
+  delete doc.calendar.other;
+  assert.equal(parseSnapshot(JSON.stringify(doc)).snapshot.calendar.other, null);
+});

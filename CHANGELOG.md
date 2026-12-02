@@ -72,3 +72,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-02 08:59 CT, Opus 5.5:** Home calendar: back-to-back event blocks stay visibly apart (3 px gap plus a 1.5 px ring in the page color).
 
 **2026-12-02 09:00 CT, Opus 5.5:** Home calendar: no top border on the timeline row (it struck through the first hour label in the gutter).
+
+**2026-12-02 10:12 CT, Opus 5.5:** Home calendar: a pill (named by the Mac) adds one more person's calendar from life-phone.json's `calendar.other` (off by default, remembered on the phone; hours from its `range`); birthdays now come through from the Mac.

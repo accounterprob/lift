@@ -58,22 +58,29 @@ export function parseSnapshot(text) {
 //     study: [{ date, at: 'HH:MM', rows: [{ key, label }] }],   Study's classes in the Study block starting at `at` that day
 //       (key = a To do row with Copy, today only; those rows show there instead of in the list; later days: the plan),
 //     exams: [{ date, cls, ready }],   readiness % for that class's EXAM/FINAL block that day,
-//     sleep: [{ date, wake, bed, wakeUsual, bedUsual }] }   wake-up and bedtime (usual = no night recorded: dashed)
+//     sleep: [{ date, wake, bed, wakeUsual, bedUsual }],   wake-up and bedtime (usual = no night recorded: dashed)
+//     other: { label, color, days: [{ date, events }], range: { from, to } } }   one more person's calendar (same event
+//       shape) and the hours with it, added only while Home's pill named `label` is on (2026-12-02)
 // Today plus the next 7 days as of `at`; the Mac already left out the calendars Home hides. null = none sent.
+const calDaysOf = (list) => arr(list).filter((d) => d && DAY.test(d.date)).map((d) => ({
+  date: d.date,
+  events: arr(d.events).filter((e) => e && str(e.title)).map((e) => ({
+    title: e.title, calendar: str(e.calendar), color: /^#[0-9A-F]{6}$/i.test(e.color) ? e.color : '', allDay: !!e.allDay,
+    start: HM.test(e.start) ? e.start : '', end: HM.test(e.end) ? e.end : '', location: str(e.location),
+    notes: str(e.notes), url: /^https?:\/\//.test(str(e.url)) ? e.url : '',
+  })),
+}));
+const rangeOf = (r) => (Number.isFinite(r?.from) && Number.isFinite(r?.to) && r.from >= 0 && r.to <= 1440 && r.to - r.from >= 120 ? { from: r.from, to: r.to } : null);
 export function calendarOf(c) {
   if (!c || typeof c !== 'object' || Number.isNaN(Date.parse(c.at))) return null;
   return {
     at: c.at,
-    days: arr(c.days).filter((d) => d && DAY.test(d.date)).map((d) => ({
-      date: d.date,
-      events: arr(d.events).filter((e) => e && str(e.title)).map((e) => ({
-        title: e.title, calendar: str(e.calendar), color: /^#[0-9A-F]{6}$/i.test(e.color) ? e.color : '', allDay: !!e.allDay,
-        start: HM.test(e.start) ? e.start : '', end: HM.test(e.end) ? e.end : '', location: str(e.location),
-        notes: str(e.notes), url: /^https?:\/\//.test(str(e.url)) ? e.url : '',
-      })),
-    })),
-    range: Number.isFinite(c.range?.from) && Number.isFinite(c.range?.to) && c.range.from >= 0 && c.range.to <= 1440 && c.range.to - c.range.from >= 120
-      ? { from: c.range.from, to: c.range.to } : null,
+    days: calDaysOf(c.days),
+    range: rangeOf(c.range),
+    other: c.other && typeof c.other === 'object' && str(c.other.label) ? {
+      label: c.other.label, color: /^#[0-9A-F]{6}$/i.test(c.other.color) ? c.other.color : '', range: rangeOf(c.other.range),
+      days: calDaysOf(c.other.days).map((d) => ({ ...d, events: d.events.map((e) => ({ ...e, other: true })) })).filter((d) => d.events.length),
+    } : null,
     today: c.today && DAY.test(c.today.date) ? {
       date: c.today.date,
       allday: arr(c.today.allday).map(String),
@@ -87,9 +94,11 @@ export function calendarOf(c) {
 }
 /** Every day in the copy, oldest first (the Mac sends the past 2 weeks and the next 7 days), with today added (empty)
  * if the copy lacks it. Home starts on today; ‹ › step back into past days too (Colin, 2026-12-01). */
-export function calendarDays(cal, today = localDay()) {
+export function calendarDays(cal, today = localDay(), withOther = false) {
   if (!cal) return null;
-  const days = cal.days.slice();
+  const days = cal.days.map((d) => ({ ...d, events: d.events.slice() }));
+  // The other calendar's events (its pill on): onto their days; a day only it has is added.
+  if (withOther) for (const b of cal.other?.days || []) { const d = days.find((x) => x.date === b.date); if (d) d.events.push(...b.events); else days.push({ date: b.date, events: b.events.slice() }); }
   if (!days.some((d) => d.date === today)) days.push({ date: today, events: [] });
   return days.sort((a, b) => (a.date < b.date ? -1 : 1));
 }

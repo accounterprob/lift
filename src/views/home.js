@@ -115,10 +115,10 @@ let calEvents = []; // events drawn, by data-ev index, for the details popup
 const evRef = (e, date) => calEvents.push({ ...e, date }) - 1;
 function eventHTML(view, x, px, date) {
   const e = x.e, h = Math.max(px(x.f) - px(x.s) - 3, 15);
-  const mine = e.title === 'Study' ? (view.calendar.study || []).find((s) => s.date === date && s.at === e.start) : null;
+  const mine = e.title === 'Study' && !e.other ? (view.calendar.study || []).find((s) => s.date === date && s.at === e.start) : null;
   const size = mine ? '' : h < 30 ? 'short' : h < 50 ? 'mid' : '';
   const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
-  const exam = /\b(EXAM|FINAL)\b/i.test(e.title) && (view.calendar.exams || []).find((y) => y.date === date && e.title.includes(y.cls)), ready = exam ? `${exam.ready}% ready` : '';
+  const exam = !e.other && /\b(EXAM|FINAL)\b/i.test(e.title) && (view.calendar.exams || []).find((y) => y.date === date && e.title.includes(y.cls)), ready = exam ? `${exam.ready}% ready` : '';
   // Study's classes as white pills after "Study  time" (today: points left + Copy; later days: the plan, dashed circle).
   const classes = mine ? `<div class="tl-study"><span class="tl-study-head"><b>${esc(e.title)}</b><small>${esc(shortClock(e.start))}</small></span>${mine.rows.map((s) => { const k = s.key ? view.todo.findIndex((r) => r.key === s.key && r.copy) : -1;
     const [name, ...pts] = s.label.split(' · ');
@@ -128,14 +128,17 @@ function eventHTML(view, x, px, date) {
     : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}${ready ? `<small class="tl-ready">${esc(ready)}</small>` : ''}`);
   return `<div class="tl-ev${size ? ` ${size}` : ''}" data-ev="${evRef(e, date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols} + 2px);width:calc(100% / ${x.cols} - 4px)">${body}</div>`;
 }
+// One more person's calendar (2026-12-02): off until Home's pill (named by the Mac) turns it on; remembered on this phone.
+const OTHER_KEY = 'lifehome.otherCal';
+const otherOn = () => localStorage.getItem(OTHER_KEY) === '1';
 function calendarBlock(view, W) {
   calEvents = [];
-  const today = localDay(), days = calendarDays(view.calendar, today);
+  const today = localDay(), other = view.calendar.other, on = !!other && otherOn(), days = calendarDays(view.calendar, today, on);
   if (!days) return '<div class="section">Today</div><div class="life-empty">Your calendar shows here once Life on your Mac sends it. Tap Update.</div>';
   const t0 = days.findIndex((d) => d.date === today), colW = Math.max(200, Math.floor(W - 54));
   calNav = { dates: days.map((x) => x.date), t0, colW };
   const tomorrow = (() => { const x = new Date(`${today}T12:00:00`); x.setDate(x.getDate() + 1); return localDay(x); })();
-  const range = view.calendar.range || undefined, layouts = days.map((d) => dayLayout(d.events, range));
+  const range = (on && other.range) || view.calendar.range || undefined, layouts = days.map((d) => dayLayout(d.events, range));
   const near = (d) => { const a = new Date(`${today}T12:00:00`), b = new Date(`${d.date}T12:00:00`); return Math.abs(b - a) <= 7 * 864e5 + 3600e3; };
   // Hours: the Mac's usual waking day, stretched for events in the two weeks around today (older days clip).
   let from = range?.from ?? 420, to = range?.to ?? 1320;
@@ -168,7 +171,7 @@ function calendarBlock(view, W) {
     return `<div class="tl-col${isToday ? ' today' : ''}" style="${lines}">${layouts[k].timed.map((y) => eventHTML(view, y, px, x.date)).join('')}${isToday && showNow ? `<div class="tl-now" style="top:${px(nowM)}px"></div>` : ''}</div>`;
   }).join('');
   return `<div class="life-cal-head"><div class="life-cal-name" id="life-cal-month">${esc(new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
-    <div class="life-cal-nav"><button class="life-pill" data-calstep="-1" aria-label="Previous day">‹</button><button class="life-pill" data-calstep="0">Today</button><button class="life-pill" data-calstep="1" aria-label="Next day">›</button></div></div>
+    <div class="life-cal-nav">${other ? `<button class="life-pill cal-other" data-other-cal aria-pressed="${on}" style="--c:${other.color || '#8E8E93'};--ink:${ink(other.color || '#8E8E93')}"><i></i>${esc(other.label)}</button>` : ''}<button class="life-pill" data-calstep="-1" aria-label="Previous day">‹</button><button class="life-pill" data-calstep="0">Today</button><button class="life-pill" data-calstep="1" aria-label="Next day">›</button></div></div>
     <div class="life-cal"><div class="cal-scroll">${heads}${allDay}<div class="cal-row tl" style="${grid};height:${px(to) + 10}px">${gutter}${cols}</div></div></div>`;
 }
 // After each draw: the strip goes back to the same day (or today); the month and ‹ Today › follow the scroll.
@@ -186,7 +189,7 @@ function calNavState(root, sc) {
   if (ad) { let most = 0; for (let k = Math.max(0, Math.floor(pos)); k <= Math.min(v.dates.length - 1, Math.ceil(pos + 1 - 1.05)); k++) most = Math.max(most, ad.children[k + 1]?.children.length || 0); ad.style.height = `${most * 26 + (most ? 6 : 0)}px`; } // only as tall as the days on screen need
   const m = root.querySelector('#life-cal-month');
   if (m && day) m.textContent = new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  const [prev, today, next] = root.querySelectorAll('.life-cal-nav button');
+  const [prev, today, next] = root.querySelectorAll('.life-cal-nav [data-calstep]');
   if (prev) prev.disabled = pos < 0.05;
   if (next) next.disabled = pos > v.dates.length - 1.05;
   if (today) today.disabled = Math.abs(pos - v.t0) < 0.05;
@@ -299,6 +302,7 @@ function handleClick(ctx, e) {
   const d = t.dataset;
   if (d.act === 'update') { pickFile(ctx); return; }
   if (d.act === 'send') { send(ctx); return; }
+  if (d.otherCal != null) { localStorage.setItem(OTHER_KEY, otherOn() ? '0' : '1'); draw(ctx); return; }
   if (d.calstep != null) { stepStrip(ctx.container, +d.calstep); return; }
   if (d.app) { drawApp(ctx, d.app); return; }
   if (d.tabI != null && openApp) { drawApp(ctx, openApp, +d.tabI); return; }

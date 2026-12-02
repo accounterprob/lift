@@ -1596,6 +1596,10 @@ body:has(.calc-fab) .toast {
 .life-cal-nav { display: flex; gap: 6px; flex-shrink: 0; }
 .life-cal-nav .life-pill { min-width: 34px; padding: 0 12px; }
 .life-cal-nav .life-pill:disabled { opacity: 0.35; }
+.life-cal-nav .cal-other { gap: 6px; margin-right: 4px; }
+.cal-other i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.cal-other[aria-pressed="true"] { background: var(--c); color: var(--ink); border-color: var(--c); }
+.cal-other[aria-pressed="true"] i { background: currentColor; }
 .life-cal { margin: 0 16px 24px; }
 .life-cal [data-ev] { cursor: pointer; }
 /* Event details popup (tap an event): by the event like Apple Calendar's, no dimming; a tap elsewhere closes it. */
