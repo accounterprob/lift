@@ -68,3 +68,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-02 08:53 CT, Opus 5.5:** Home calendar: an hour label the current-time label would overlap is hidden (like Apple Calendar).
 
 **2026-12-02 08:55 CT, Opus 5.5:** Home calendar: timed to-dos (8 PM meals/spending, visit notes) moved from pills over that hour into today's all-day cell with their time (they hid the study pills; Colin).
+
+**2026-12-02 08:59 CT, Opus 5.5:** Home calendar: back-to-back event blocks stay visibly apart (3 px gap plus a 1.5 px ring in the page color).
