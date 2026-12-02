@@ -1627,7 +1627,7 @@ body:has(.calc-fab) .toast {
 .tl-study-head { flex-shrink: 0; display: flex; align-items: baseline; gap: 5px; height: 18px; padding-right: 3px; }
 .tl-ev .tl-study-head b { font-weight: 600; }
 .tl-study-row { flex: 1 1 130px; display: flex; align-items: center; gap: 6px; min-width: 0; height: 18px; padding: 0 2px 0 6px; font-size: 11px; font-weight: 500; color: #141414; background: rgba(255, 255, 255, 0.95); border-radius: 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
-.tl-study-row i { flex-shrink: 0; width: 9px; height: 9px; border: 1.5px solid #5b6cf2; border-radius: 9999px; }
+.tl-study-row i { flex-shrink: 0; width: 9px; height: 9px; border: 1.5px solid #376693; border-radius: 9999px; }
 .tl-study-row.planned i { border-style: dashed; }
 .tl-study-row.planned { padding-right: 8px; }
 .tl-ev small.tl-ready { margin-top: 2px; font-weight: 700; opacity: 1; }
@@ -1667,11 +1667,12 @@ body:has(.calc-fab) .toast {
 /* App pages (tap Study, Money, Health or Books on Home): one renderer for all
    four, in each app's own color from Life on the Mac. Format: src/life-home.js. */
 .life-notes, .life-app { --app: var(--text); }
-[data-app="study"] { --app: #5b6cf2; } [data-app="money"] { --app: #168447; }
-[data-app="health"] { --app: #e0245e; } [data-app="books"] { --app: #b8860b; }
+/* Brand colors, as on the Mac (2026-12-02): Samford blue, Fidelity green, Apple Health pink, KPMG blue. */
+[data-app="study"] { --app: #376693; } [data-app="money"] { --app: #368727; }
+[data-app="health"] { --app: #ff2d55; } [data-app="books"] { --app: #b8860b; } [data-app="career"] { --app: #1e49e2; }
 @media (prefers-color-scheme: dark) {
-  [data-app="study"] { --app: #8b97ff; } [data-app="money"] { --app: #34d97a; }
-  [data-app="health"] { --app: #f91880; } [data-app="books"] { --app: #ffd166; }
+  [data-app="study"] { --app: #376693; } [data-app="money"] { --app: #368727; }
+  [data-app="health"] { --app: #ff2d55; } [data-app="books"] { --app: #ffd166; } [data-app="career"] { --app: #1e49e2; }
 }
 .life-open { display: flex; align-items: center; gap: 4px; padding: 0; background: none; color: var(--app); text-align: left; }
 .life-open svg { width: 16px; height: 16px; }
