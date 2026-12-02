@@ -180,7 +180,7 @@ function calendarBlock(view, W) {
 // After each draw: the strip goes back to the same day (or today); the month and ‹ Today › follow the scroll.
 function placeStrip(root) {
   const sc = root.querySelector('.cal-scroll'), v = calNav;
-  if (!sc || !v) return;
+  if (!sc || !v || !sc.clientWidth) return; // hidden: a scroll set now is dropped and would read back as the first day (a year ago)
   sc.scrollLeft = Math.max(0, Math.min(calPos ?? v.t0, v.dates.length - 1)) * v.colW;
   calNavState(root, sc);
 }

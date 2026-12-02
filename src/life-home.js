@@ -61,7 +61,7 @@ export function parseSnapshot(text) {
 //     sleep: [{ date, wake, bed, wakeUsual, bedUsual }],   wake-up and bedtime (usual = no night recorded: dashed)
 //     other: { label, color, days: [{ date, events }], range: { from, to } } }   one more person's calendar (same event
 //       shape) and the hours with it, added only while Home's pill named `label` is on (2026-12-02)
-// Today plus the next 7 days as of `at`; the Mac already left out the calendars Home hides. null = none sent.
+// The past year, today and the next year as of `at` (2026-12-02; was 2 weeks back, 7 days ahead); the Mac already left out the calendars Home hides. null = none sent.
 const calDaysOf = (list) => arr(list).filter((d) => d && DAY.test(d.date)).map((d) => ({
   date: d.date,
   events: arr(d.events).filter((e) => e && str(e.title)).map((e) => ({
@@ -92,7 +92,7 @@ export function calendarOf(c) {
     sleep: arr(c.sleep).filter((s) => s && DAY.test(s.date)).map((s) => ({ date: s.date, wake: HM.test(s.wake) ? s.wake : '', bed: HM.test(s.bed) ? s.bed : '', wakeUsual: !!s.wakeUsual, bedUsual: !!s.bedUsual })),
   };
 }
-/** Every day in the copy, oldest first (the Mac sends the past 2 weeks and the next 7 days), with today added (empty)
+/** Every day in the copy, oldest first (the Mac sends the past year and the next year), with today added (empty)
  * if the copy lacks it. Home starts on today; ‹ › step back into past days too (Colin, 2026-12-01). */
 export function calendarDays(cal, today = localDay(), withOther = false) {
   if (!cal) return null;
