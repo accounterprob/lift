@@ -46,3 +46,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-01 20:46 CT, Opus 5.5:** Home calendar: Study's classes (Mac's `calendar.today.study` + `studyAt`) show inside that Study block with Copy for Claude and leave the To do list (`placedKeys`). v89.
 
 **2026-12-01 20:49 CT, Opus 5.5:** Home calendar: tapping an event opens a bottom sheet with its details (when, calendar, location, notes, link); locations on every event size. Parser keeps `notes` and web `url`. v91.
+
+**2026-12-01 20:52 CT, Opus 5.5:** Event details: a popup by the tapped event (no dimming; a tap elsewhere or scrolling closes it) with only title, location, notes and link. v92.

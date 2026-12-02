@@ -187,27 +187,30 @@ function drawApp(ctx, key, tab = appTab[key] || 0, keepScroll = false) {
   if (!keepScroll) ctx.container.scrollTop = 0;
 }
 
-// Tapping an event shows its details (Colin, 2026-12-01): title, when, calendar, location, notes. A sheet, no browser dialog.
+// Tapping an event shows a popup by it, like Apple Calendar's (Colin, 2026-12-01): no dimming, a tap anywhere else or
+// scrolling closes it. Only what the block doesn't show (no date, time or calendar): title, location, notes, link.
 const linkify = (text) => esc(text).replace(/https?:\/\/[^\s<>"']+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
-function showEvent(e) {
-  document.querySelector('.ev-wrap')?.remove();
-  const date = new Date(`${e.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-  const wrap = document.createElement('div');
-  wrap.className = 'ev-wrap';
-  wrap.innerHTML = `<div class="ev-sheet" role="dialog" aria-modal="true" aria-labelledby="ev-title" style="--c:${e.color || '#8E8E93'}">
-    <div class="ev-top"><h3 id="ev-title">${esc(e.title)}</h3><button class="ev-x" aria-label="Close">×</button></div>
-    <p class="ev-when">${esc(e.allDay ? `${date} · All day` : `${date} · ${clock12(e.start)} to ${clock12(e.end)}`)}</p>
-    ${e.calendar ? `<p class="ev-cal"><i></i>${esc(e.calendar)}</p>` : ''}
-    ${e.location ? `<p class="ev-loc">${esc(e.location)}</p>` : ''}
-    ${e.notes ? `<div class="ev-notes">${linkify(e.notes)}</div>` : '<p class="ev-none">No notes.</p>'}
-    ${e.url ? `<p class="ev-url"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.url)}</a></p>` : ''}</div>`;
-  wrap.addEventListener('click', (ev) => { if (ev.target === wrap || ev.target.closest('.ev-x')) wrap.remove(); });
-  document.body.append(wrap);
+const closeEvent = () => document.querySelector('.ev-pop')?.remove();
+function showEvent(e, anchor) {
+  closeEvent();
+  const pop = document.createElement('div');
+  pop.className = 'ev-pop';
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', e.title);
+  pop.style.setProperty('--c', e.color || '#8E8E93');
+  pop.innerHTML = `<h3>${esc(e.title)}</h3>${e.location ? `<p class="ev-loc">${esc(e.location)}</p>` : ''}
+    ${e.notes ? `<div class="ev-notes">${linkify(e.notes)}</div>` : ''}${e.url ? `<p class="ev-url"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.url)}</a></p>` : ''}`;
+  document.body.append(pop);
+  // Below the event if it fits, else above it, else as low as it fits.
+  const r = anchor.getBoundingClientRect(), h = pop.offsetHeight, vh = window.innerHeight, gap = 8;
+  const top = r.bottom + gap + h <= vh - 70 ? r.bottom + gap : r.top - gap - h >= 8 ? r.top - gap - h : Math.max(8, vh - 70 - h);
+  pop.style.top = `${top}px`;
 }
+document.addEventListener('pointerdown', (e) => { const p = document.querySelector('.ev-pop'); if (p && !p.contains(e.target)) closeEvent(); }, true);
+document.addEventListener('scroll', (e) => { const p = document.querySelector('.ev-pop'); if (p && !p.contains(e.target)) closeEvent(); }, true);
 
 function handleClick(ctx, e) {
   const evEl = e.target.closest('[data-ev]');
-  if (evEl && !e.target.closest('button') && ctx.isCurrent()) { const x = calEvents[+evEl.dataset.ev]; if (x) showEvent(x); return; }
+  if (evEl && !e.target.closest('button') && ctx.isCurrent()) { const x = calEvents[+evEl.dataset.ev]; if (x) showEvent(x, evEl); return; }
   const t = e.target.closest('button');
   if (!t || !ctx.isCurrent()) return;
   const { view } = state();
