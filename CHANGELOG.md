@@ -76,3 +76,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-02 10:12 CT, Opus 5.5:** Home calendar: a pill (named by the Mac) adds one more person's calendar from life-phone.json's `calendar.other` (off by default, remembered on the phone; hours from its `range`); birthdays now come through from the Mac.
 
 **2026-12-02 10:16 CT, Opus 5.5:** Home calendar re-fits its hours after a swipe settles, so a day with a shorter all-day row no longer leaves a gap under the last hour.
+
+**2026-12-02 10:43 CT, Opus 5.5:** Home calendar: the Mac now sends a year back and a year ahead (was 2 weeks back, 7 days ahead); the strip skips placing itself while hidden so it can't settle on the first day (082c113).
