@@ -1608,10 +1608,15 @@ body:has(.calc-fab) .toast {
 .tl-ev b, .tl-ev small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-ev b { font-weight: 600; }
 .tl-ev small { font-size: 11px; opacity: 0.9; }
-.tl-study { display: grid; gap: 4px; width: 100%; margin-top: 6px; }
-.tl-study-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-size: 12px; font-weight: 600; }
-.tl-study-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl-copy { flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 9999px; color: #141414; background: rgba(255, 255, 255, 0.92); }
+/* Study's classes in a Study block: one white card each, dark text, a to-do circle and a dark Copy button. */
+.tl-head { display: flex; align-items: baseline; gap: 6px; max-width: 100%; }
+.tl-study { display: grid; gap: 3px; width: 100%; margin-top: 4px; }
+.tl-study-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 4px 3px 8px; font-size: 12px; font-weight: 500; color: #141414; background: rgba(255, 255, 255, 0.95); border-radius: 6px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
+.tl-study-row i { flex-shrink: 0; width: 10px; height: 10px; border: 1.5px solid #5b6cf2; border-radius: 9999px; }
+.tl-study-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-ev .tl-study-row b { font-weight: 700; }
+.tl-study-row em { font-style: normal; color: #5f6368; }
+.tl-copy { flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 9999px; color: #fff; background: #141414; }
 .tl-ev.short { flex-direction: row; align-items: center; gap: 6px; padding-top: 0; padding-bottom: 0; }
 .tl-mark { position: absolute; right: 4px; left: 0; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; transform: translateY(-50%); z-index: 3; }
 .tl-todo { --a: var(--app, var(--text)); display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 6px; font-size: 12px; font-weight: 700; background: var(--bg); border: 1.5px dashed var(--a); border-radius: 9999px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1621,7 +1626,7 @@ body:has(.calc-fab) .toast {
 .tl-todo.due i { background: var(--a); }
 .tl-now { position: absolute; left: 50px; right: 0; height: 0; border-top: 2px solid #ea4335; z-index: 2; pointer-events: none; }
 .tl-now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 9999px; background: #ea4335; }
-.tl-now span { position: absolute; left: -50px; top: -9px; width: 42px; text-align: right; font-size: 11px; font-weight: 700; color: #ea4335; }
+.tl-now span { position: absolute; left: -50px; top: -9px; width: 44px; padding-right: 2px; text-align: right; font-size: 11px; font-weight: 700; color: #ea4335; background: var(--bg); } /* covers the hour label it lands on */
 .life-facts li { display: flex; gap: 8px; }
 .life-facts li b { display: inline; flex-shrink: 0; }
 .life-facts li span { display: inline; margin: 0; }

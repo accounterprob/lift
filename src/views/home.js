@@ -97,10 +97,12 @@ function calendarBlock(view) {
     const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 16), size = h < 30 ? 'short' : h < 50 ? 'mid' : '';
     const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
     const classes = placed.size && e.title === 'Study' && e.start === extra.studyAt ? `<div class="tl-study">${extra.study.map((s) => { const k = view.todo.findIndex((r) => r.key === s.key && r.copy);
-      return `<div class="tl-study-row"><span>${esc(s.label)}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}">Copy for Claude</button>` : ''}</div>`; }).join('')}</div>` : '';
+      const [name, ...pts] = s.label.split(' · '); // one white card per class (dark text on white: readable on any block color)
+      return `<div class="tl-study-row"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · '))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}">Copy for Claude</button>` : ''}</div>`; }).join('')}</div>` : '';
     const body = size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), e.location].filter(Boolean).join(' · '))}</small>`
       : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location].filter(Boolean).join(' · '))}</small>`
-      : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location && !classes ? `<small>${esc(e.location)}</small>` : ''}${classes}`;
+      : classes ? `<div class="tl-head"><b>${esc(e.title)}</b><small>${esc(time)}</small></div>${classes}`
+      : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}`;
     return `<div class="tl-ev${size ? ` ${size}` : ''}" data-ev="${evRef(e, day.date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols});width:calc(100% / ${x.cols} - 2px)">${body}</div>`;
   }).join('');
   // A to-do that was "later" when the Mac saved the copy is due once its time passes.
