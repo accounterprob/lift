@@ -106,22 +106,61 @@
         {
           "title": "no time"
         }
-      ],
-      "study": [
-        {
-          "key": "study|study:x:2026-11-29",
-          "label": "Example 101 \u00b7 12 points left"
-        },
-        {
-          "label": "no key"
-        }
-      ],
-      "studyAt": "09:30"
+      ]
     },
     "range": {
       "from": 450,
       "to": 1410
-    }
+    },
+    "study": [
+      {
+        "date": "2026-11-29",
+        "at": "09:30",
+        "rows": [
+          {
+            "key": "study|study:x:2026-11-29",
+            "label": "Example 101 \u00b7 12 points left"
+          },
+          {
+            "label": "no key, planned"
+          }
+        ]
+      },
+      {
+        "date": "bad",
+        "at": "09:30",
+        "rows": [
+          {
+            "label": "x"
+          }
+        ]
+      }
+    ],
+    "exams": [
+      {
+        "date": "2026-12-01",
+        "cls": "Example 101",
+        "ready": 42
+      },
+      {
+        "date": "2026-12-01",
+        "cls": "No ready"
+      }
+    ],
+    "sleep": [
+      {
+        "date": "2026-11-29",
+        "wake": "07:12",
+        "bed": "23:40",
+        "wakeUsual": false,
+        "bedUsual": true
+      },
+      {
+        "date": "2026-11-30",
+        "wake": "nope",
+        "bed": "00:20"
+      }
+    ]
   },
   "books": [
     {

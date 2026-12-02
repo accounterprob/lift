@@ -54,9 +54,11 @@ export function parseSnapshot(text) {
 // ---------- Calendar (read-only copy of the Mac's Home calendar, 2026-12-01; replaced the Life notes) ----------
 //   calendar: { at, days: [{ date: 'YYYY-MM-DD', events: [{ title, calendar, color: '#RRGGBB', allDay, start: 'HH:MM', end: 'HH:MM', location, notes, url }] }],
 //     range: { from, to } = minutes of the day the timeline shows at least (the Mac's typical wake to bedtime, from sleep),
-//     today: { date, todos: [{ tag, app, title, at: 'HH:MM', due }], study: [{ key, label }], studyAt: 'HH:MM' } }
-//   today = the Mac's timed to-dos for that day (due now or later), and Study's classes due, placed in the Study block
-//   starting at studyAt (their To do rows, matched by key, show there with Copy instead of in the list).
+//     today: { date, todos: [{ tag, app, title, at: 'HH:MM', due }] },   the Mac's timed to-dos for that day
+//     study: [{ date, at: 'HH:MM', rows: [{ key, label }] }],   Study's classes in the Study block starting at `at` that day
+//       (key = a To do row with Copy, today only; those rows show there instead of in the list; later days: the plan),
+//     exams: [{ date, cls, ready }],   readiness % for that class's EXAM/FINAL block that day,
+//     sleep: [{ date, wake, bed, wakeUsual, bedUsual }] }   wake-up and bedtime (usual = no night recorded: dashed)
 // Today plus the next 7 days as of `at`; the Mac already left out the calendars Home hides. null = none sent.
 export function calendarOf(c) {
   if (!c || typeof c !== 'object' || Number.isNaN(Date.parse(c.at))) return null;
@@ -75,9 +77,11 @@ export function calendarOf(c) {
     today: c.today && DAY.test(c.today.date) ? {
       date: c.today.date,
       todos: arr(c.today.todos).filter((t) => t && str(t.title) && HM.test(t.at)).map((t) => ({ tag: str(t.tag), app: str(t.app), title: t.title, at: t.at, due: !!t.due })),
-      study: arr(c.today.study).filter((x) => x && str(x.key) && str(x.label)).map((x) => ({ key: x.key, label: x.label })),
-      studyAt: HM.test(c.today.studyAt) ? c.today.studyAt : '',
     } : null,
+    study: arr(c.study).filter((s) => s && DAY.test(s.date) && HM.test(s.at)).map((s) => ({ date: s.date, at: s.at,
+      rows: arr(s.rows).filter((r) => r && str(r.label)).map((r) => ({ key: str(r.key), label: r.label })) })).filter((s) => s.rows.length),
+    exams: arr(c.exams).filter((x) => x && DAY.test(x.date) && str(x.cls) && Number.isFinite(x.ready)).map((x) => ({ date: x.date, cls: x.cls, ready: x.ready })),
+    sleep: arr(c.sleep).filter((s) => s && DAY.test(s.date)).map((s) => ({ date: s.date, wake: HM.test(s.wake) ? s.wake : '', bed: HM.test(s.bed) ? s.bed : '', wakeUsual: !!s.wakeUsual, bedUsual: !!s.bedUsual })),
   };
 }
 /** Every day in the copy, oldest first (the Mac sends the past 2 weeks and the next 7 days), with today added (empty)
@@ -109,8 +113,9 @@ export function dayLayout(events, base = { from: 7 * 60, to: 22 * 60 }) {
 }
 /** To do keys shown inside today's Study block instead of the list (only when that copy is today's). */
 export function placedKeys(cal, today = localDay()) {
-  const t = cal?.today;
-  return new Set(t && t.date === today && t.studyAt && cal.days.some((d) => d.date === today && d.events.some((e) => e.title === 'Study' && e.start === t.studyAt)) ? t.study.map((s) => s.key) : []);
+  const day = cal?.days?.find((d) => d.date === today);
+  return new Set(arr(cal?.study).filter((s) => s.date === today && day?.events.some((e) => e.title === 'Study' && e.start === s.at))
+    .flatMap((s) => s.rows.map((r) => r.key)).filter(Boolean));
 }
 /** Text color for a solid calendar color: dark on light colors (yellow), white otherwise. */
 export function ink(hex) {

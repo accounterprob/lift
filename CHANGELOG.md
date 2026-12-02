@@ -54,3 +54,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-01 21:04 CT, Opus 5.5:** Home calendar: day runs over the Mac's `calendar.range` (typical wake to bedtime) and fits the screen once scrolled to the calendar (hour 28-72 px); study cards side by side with a short Copy button. v95.
 
 **2026-12-01 21:12 CT, Opus 5.5:** Home calendar: ‹ steps back into past days (the copy holds the past 2 weeks); `calendarDays` keeps every day, today added if missing. v97.
+
+**2026-12-01 21:22 CT, Opus 5.5:** Home calendar: Study's classes on Study blocks from `calendar.study` (today with Copy, later days planned), exam readiness, and sleep marks (striped actual, dashed usual). v98.

@@ -94,6 +94,17 @@ const shortClock = (hm) => clock12(hm).replace(':00 ', ' ');
 const toMin = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 // Solid color blocks like a planner (Colin, 2026-12-01, from a screenshot he liked); the Mac's timed to-dos as pills.
 let calHours = 0;
+// Sleep (2026-12-01): striped above the wake-up and below bedtime; usual times (no night recorded) a dashed line.
+function sleepHTML(s, px, from, to, bedMin) {
+  if (!s) return '';
+  let out = '';
+  if (s.wake) out += `<div class="tl-sleep wake${s.wakeUsual ? ' usual' : ''}" style="top:0;height:${px(Math.max(from, toMin(s.wake))) - px(from)}px"><span>${s.wakeUsual ? 'Usually up' : 'Woke'} ${esc(clock12(s.wake))}</span></div>`;
+  if (s.bed) {
+    const b = bedMin(s.bed), y = b < to ? px(b) : px(to) - 14;
+    out += `<div class="tl-sleep bed${s.bedUsual ? ' usual' : ''}${b < to ? '' : ' late'}" style="top:${y}px;height:${px(to) - y}px"><span>${s.bedUsual ? 'Usually asleep' : 'Asleep'} ${esc(clock12(s.bed))}</span></div>`;
+  }
+  return out;
+}
 let calEvents = []; // events drawn, by data-ev index, for the details sheet
 const evRef = (e, date) => calEvents.push({ ...e, date }) - 1;
 function calendarBlock(view) {
@@ -105,20 +116,27 @@ function calendarBlock(view) {
   let i = calSel ? days.findIndex((d) => d.date === calSel) : t0; if (i < 0) i = t0;
   const day = days[i], date = new Date(`${day.date}T12:00:00`), extra = view.calendar.today?.date === day.date ? view.calendar.today : null;
   const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes(), nowHM = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const L = dayLayout(day.events, view.calendar.range || undefined), px = (m) => ((m - L.from) / 60) * HOUR;
+  const L = dayLayout(day.events, view.calendar.range || undefined);
+  // Room for the day's sleep marks: wake-up and bedtime inside the view, with ~20 min for their labels.
+  const sl = (view.calendar.sleep || []).find((s) => s.date === day.date), bedMin = (t) => { const m = toMin(t); return m < 720 ? m + 1440 : m; };
+  if (sl?.wake) { const w = toMin(sl.wake); let f = Math.floor(w / 30) * 30; if (w - f < 20) f -= 30; L.from = Math.min(L.from, Math.max(0, f)); }
+  if (sl?.bed && bedMin(sl.bed) < 1440) { const b = bedMin(sl.bed); let t2 = Math.ceil(b / 30) * 30; if (t2 - b < 20) t2 += 30; L.to = Math.max(L.to, Math.min(1440, t2)); }
+  const px = (m) => ((m - L.from) / 60) * HOUR;
   calHours = (L.to - L.from) / 60;
   const hours = []; for (let h = Math.ceil(L.from / 60); h <= Math.floor(L.to / 60); h++) hours.push(`<div class="tl-hour" style="top:${px(h * 60)}px"><span>${hourLabel(h)}</span></div>`);
-  const isToday = i === t0, placed = isToday ? placedKeys(view.calendar, today) : new Set();
+  const isToday = i === t0, blocks = (view.calendar.study || []).filter((s) => s.date === day.date);
   const evs = L.timed.map((x) => {
-    const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 16), size = h < 30 ? 'short' : h < 50 ? 'mid' : '';
+    const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 16), mine = e.title === 'Study' ? blocks.find((s) => s.at === e.start) : null;
+    const size = mine ? '' : h < 30 ? 'short' : h < 50 ? 'mid' : '';
     const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
-    const classes = placed.size && e.title === 'Study' && e.start === extra.studyAt ? `<div class="tl-study">${extra.study.map((s) => { const k = view.todo.findIndex((r) => r.key === s.key && r.copy);
-      const [name, ...pts] = s.label.split(' · '); // one white card per class (dark text on white: readable on any block color)
-      return `<div class="tl-study-row"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · ').replace(/ left today$/, ' left'))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : ''}</div>`; }).join('')}</div>` : '';
-    const body = size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), e.location].filter(Boolean).join(' · '))}</small>`
-      : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location].filter(Boolean).join(' · '))}</small>`
-      : classes ? `<div class="tl-head"><b>${esc(e.title)}</b><small>${esc(time)}</small></div>${classes}`
-      : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}`;
+    const exam = /\b(EXAM|FINAL)\b/i.test(e.title) && (view.calendar.exams || []).find((y) => y.date === day.date && e.title.includes(y.cls)), ready = exam ? `${exam.ready}% ready` : '';
+    // Study's classes as white pills after "Study  time" (today: points left + Copy; later days: the plan, dashed circle).
+    const classes = mine ? `<div class="tl-study"><span class="tl-study-head"><b>${esc(e.title)}</b><small>${esc(shortClock(e.start))}</small></span>${mine.rows.map((s) => { const k = s.key ? view.todo.findIndex((r) => r.key === s.key && r.copy) : -1;
+      const [name, ...pts] = s.label.split(' · ');
+      return `<div class="tl-study-row${s.key ? '' : ' planned'}"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · ').replace(/ left today$/, ' left'))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : ''}</div>`; }).join('')}</div>` : '';
+    const body = classes || (size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), e.location, ready].filter(Boolean).join(' · '))}</small>`
+      : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location, ready].filter(Boolean).join(' · '))}</small>`
+      : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}${ready ? `<small class="tl-ready">${esc(ready)}</small>` : ''}`);
     return `<div class="tl-ev${size ? ` ${size}` : ''}" data-ev="${evRef(e, day.date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols});width:calc(100% / ${x.cols} - 2px)">${body}</div>`;
   }).join('');
   // A to-do that was "later" when the Mac saved the copy is due once its time passes.
@@ -131,7 +149,7 @@ function calendarBlock(view) {
   return `<div class="life-cal-head"><div><div class="life-cal-name">${esc(date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
       <div class="life-cal-day"><span>${esc(date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase())}</span><b${isToday ? ' class="today"' : ''}>${date.getDate()}</b>${day.date === tomorrow ? '<em>Tomorrow</em>' : ''}</div></div>
     <div class="life-cal-nav"><button class="life-pill" data-calday="${esc(days[i - 1]?.date || '')}" ${i ? '' : 'disabled'} aria-label="Previous day">‹</button><button class="life-pill" data-calday="" ${isToday ? 'disabled' : ''}>Today</button><button class="life-pill" data-calday="${esc(days[i + 1]?.date || '')}" ${days[i + 1] ? '' : 'disabled'} aria-label="Next day">›</button></div></div>
-    <div class="life-cal">${day.events.length ? '' : '<div class="life-empty">Nothing on your calendar.</div>'}${allDay}<div class="tl" style="height:${px(L.to) + 10}px">${hours.join('')}<div class="tl-events">${evs}${marks}</div>${now}</div></div>`;
+    <div class="life-cal">${day.events.length ? '' : '<div class="life-empty">Nothing on your calendar.</div>'}${allDay}<div class="tl" style="height:${px(L.to) + 10}px">${hours.join('')}<div class="tl-events">${sleepHTML(sl, px, L.from, L.to, bedMin)}${evs}${marks}</div>${now}</div></div>`;
 }
 
 // Each app: a heading that opens its page (the per-app notes went 2026-12-01 to make room for the calendar).

@@ -130,8 +130,10 @@ test('calendar days start today, and a day lays out like a timeline', () => {
   const today = snap().calendar.today;
   assert.equal(today.date, '2026-11-29');
   assert.deepEqual(today.todos, [{ tag: 'Health', app: 'health', title: 'Example timed to-do', at: '20:00', due: false }]); // untimed dropped
-  assert.deepEqual(today.study, [{ key: 'study|study:x:2026-11-29', label: 'Example 101 · 12 points left' }]); // keyless dropped
-  assert.equal(today.studyAt, '09:30');
+  const sc = snap().calendar;
+  assert.deepEqual(sc.study, [{ date: '2026-11-29', at: '09:30', rows: [{ key: 'study|study:x:2026-11-29', label: 'Example 101 · 12 points left' }, { key: '', label: 'no key, planned' }] }]); // bad date dropped
+  assert.deepEqual(sc.exams, [{ date: '2026-12-01', cls: 'Example 101', ready: 42 }]);
+  assert.deepEqual(sc.sleep, [{ date: '2026-11-29', wake: '07:12', bed: '23:40', wakeUsual: false, bedUsual: true }, { date: '2026-11-30', wake: '', bed: '00:20', wakeUsual: false, bedUsual: false }]);
   assert.deepEqual(snap().calendar.range, { from: 450, to: 1410 });
   assert.equal(parseSnapshot(JSON.stringify({ ...JSON.parse(SAMPLE), calendar: { ...JSON.parse(SAMPLE).calendar, range: { from: 600, to: 650 } } })).snapshot.calendar.range, null); // too short
   const ev2 = (title, start, end) => ({ title, allDay: false, start, end });
@@ -140,6 +142,6 @@ test('calendar days start today, and a day lays out like a timeline', () => {
   const c2 = snap().calendar;
   assert.deepEqual([...placedKeys(c2, '2026-11-29')], ['study|study:x:2026-11-29']);
   assert.equal(placedKeys(c2, '2026-11-30').size, 0); // a copy from another day places nothing
-  assert.equal(placedKeys({ ...c2, today: { ...c2.today, studyAt: '18:00' } }, '2026-11-29').size, 0); // no Study block then
+  assert.equal(placedKeys({ ...c2, study: [{ ...c2.study[0], at: '18:00' }] }, '2026-11-29').size, 0); // no Study block then
   assert.deepEqual([ink('#FFCC00'), ink('#376693'), ink('bad')], ['#141414', '#fff', '#fff']);
 });
