@@ -23,9 +23,9 @@ Oldest first. One line per change: time, model, what changed.
 **2026-11-28 10:13 CT, Opus 5.5:** Fixes from a Codex audit checked here, coded by Codex, verified here (v73). Saves count only once stored; the app reconnects if Safari drops storage; failed saves keep the edit, retry, and show "Not saved, retrying..."; Finish and Discard wait for every save and show an error instead of doing nothing. App updates no longer reload mid-workout. Adding or deleting a set no longer rebuilds all history. Quick tab switches can't paint the old tab over the new one. Unchecked bodyweight sets at 0 lbs count as real sets. History edits refresh the stats behind them. Workout History loads 40 at a time.
 **2026-11-29 16:12 CT, Opus 5.5:** The app is now Life on the phone: renamed, Life's icon, and a new first tab, Home (opens on launch unless a workout is in progress). Home shows a copy of Life's Home from the Mac (`life-phone.json`, picked with Update): to-dos with Copy for Claude, the owner's own to-dos (check, add, delete, hide, Nothing to add), notes per area and books. Edits go back with Send to your Mac (`life-changes-*.json`). New `src/life-home.js`, `src/views/home.js`, `tests/life-home.test.mjs`, `tools/sample-life-phone.json` (fake data); `life-*.json` gitignored; smoke check expects 4 tabs and the name Life.
 
-**2026-11-29 16:22 CT, Opus 5.5:** v75: Home's Study, Money, Health and Books names open a read-only page for that app (back returns to Home): sections the Mac app built (stats and rows, e.g. this month's spending, recent purchases, the food log, classes and exams, books), carried in `life-phone.json` as `apps`. Generic renderer; no app-specific code on the phone.
+**2026-11-29 16:22 CT, Opus 5.5:** v75: Home's Study, Money, Health and Library names open a read-only page for that app (back returns to Home): sections the Mac app built (stats and rows, e.g. this month's spending, recent purchases, the food log, classes and exams, books), carried in `life-phone.json` as `apps`. Generic renderer; no app-specific code on the phone.
 
-**2026-11-29 16:32 CT, Opus 5.5:** v76: app pages mirror the Mac apps: tabs (Study: Today, Classes, Exams; Money: Overview, Transactions; Health: Overview, Trends, Food, Records; Books), stat cards with sparklines, bar charts (stacked for meals), rows with progress bars and a pace mark, rows that expand to their items (receipt lines, meal items), each app in its Life color. One format (`appPage` in `src/life-home.js`, documented there) and one renderer for all four; the first version's plain section list still reads as one tab.
+**2026-11-29 16:32 CT, Opus 5.5:** v76: app pages mirror the Mac apps: tabs (Study: Today, Classes, Exams; Money: Overview, Transactions; Health: Overview, Trends, Food, Records; Library), stat cards with sparklines, bar charts (stacked for meals), rows with progress bars and a pace mark, rows that expand to their items (receipt lines, meal items), each app in its Life color. One format (`appPage` in `src/life-home.js`, documented there) and one renderer for all four; the first version's plain section list still reads as one tab.
 
 **2026-11-29 16:42 CT, Opus 5.5:** v77: fix "Render error" on Home after updating from v75: a phone file saved by the first version (app pages as plain section lists) crashed Home before Update could show. Saved files are now converted to the current shape on load (`normalizeStored` in `src/life-home.js`), with a test.
 
@@ -35,13 +35,13 @@ Oldest first. One line per change: time, model, what changed.
 
 **2026-11-30 19:28 CT, Opus 5.5:** v81. Suggested rows: "Not for me" text replaced by a round three-dot options button (same style as the exercise × button). The options sheet adds **Not today** (hides it for this workout only, saved as `workout.skipSuggest`), and each choice gets a one-line explanation. Any dismissal re-ranks the list so the next-best pick fills the slot.
 
-**2026-11-30 19:42 CT, Opus 5.5:** Home tab: the Books card is now just its heading (opens Books); Reading / Up next removed (Colin: only needed when switching books). v82.
+**2026-11-30 19:42 CT, Opus 5.5:** Home tab: the Library card is now just its heading (opens Library); Reading / Up next removed (Colin: only needed when switching books). v82.
 
 **2026-11-30 19:45 CT, Opus 5.5:** Home tab shows every note (title + one-line short), no Read all toggle; parser keeps the new `short` field. v83.
 
-**2026-11-30 20:12 CT, Opus 5.5:** Life app pages: rows can carry `check` {app, key, done}; tapping the circle records op `check` (latest tap wins, shown right away), and Send is offered on the app page too. Used by Books' Studies.
+**2026-11-30 20:12 CT, Opus 5.5:** Life app pages: rows can carry `check` {app, key, done}; tapping the circle records op `check` (latest tap wins, shown right away), and Send is offered on the app page too. Used by Library's Studies.
 
-**2026-12-01 16:52 CT, Opus 5.5:** Home: a Career heading (like Books) opens Life's new Career page.
+**2026-12-01 16:52 CT, Opus 5.5:** Home: a Career heading (like Library) opens Life's new Career page.
 
 **2026-12-01 20:28 CT, Opus 5.5:** Home: Today + Next 7 days from the Mac's calendar (life-phone.json `calendar`, read-only) replace the per-app notes; an Apps section lists every app's heading. v86.
 
@@ -90,3 +90,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-02 13:14 CT, Opus 5.5:** Home tab calendar (same as Mac): short events (e.g. 30 min) no longer get their title cut off when the window is not full screen. The block stays inside its slot (12-15 px), uses 11 px text, and draws above the next event.
 
 **2026-12-02 15:53 CT, Opus 5.5:** App pages: a row can carry `tab` (a tab label); tapping it opens that tab, and its items always show. Used by Career's Paths rows. Test in tests/life-home.test.mjs.
+
+**2026-12-02 16:24 CT, GPT-6 Codex:** Library page uses apps.library, with a fallback for older phone files and saved snapshots. Old saved check operations still apply. Rebuilt locally; no commit or push.

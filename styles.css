@@ -1,7 +1,7 @@
 /* Shared themed kit first, so Lift's own rules win any tie. */
 @import './src/ui-kit.css';
 
-/* Lift — X-style theme (2026-09-23), matching LectureLab.
+/* Lift — X-style theme (2026-09-23), matching Study.
    Pure white / pure black, hairline dividers instead of shaded cards,
    edge-to-edge rows, pill buttons, bold headings. Colour is reserved for
    small signals, and the one accent is today's rotation-day colour (see Day
@@ -1551,7 +1551,7 @@ body:has(.calc-fab) .toast {
 
 /* ---------- Home (Life) ----------
    A copy of the Mac's Life Home (src/views/home.js): to-dos with their
-   Claude prompts, notes per area, Books. Same
+   Claude prompts, notes per area, Library. Same
    hairline rows and pills as the rest of the app. */
 .life-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 16px 0; font-size: 14px; color: var(--text-secondary); }
 .life-status.stale span { color: var(--orange); font-weight: 700; }
@@ -1665,15 +1665,15 @@ body:has(.calc-fab) .toast {
 .life-link { margin-top: 4px; padding: 6px 0; background: none; color: var(--accent); font-size: 14px; font-weight: 700; }
 .life-none { margin: 4px 0 0; font-size: 14px; color: var(--text-secondary); }
 .life-start-btn { max-width: 240px; margin-top: 20px; }
-/* App pages (tap Study, Money, Health or Books on Home): one renderer for all
+/* App pages (tap Study, Money, Health or Library on Home): one renderer for all
    four, in each app's own color from Life on the Mac. Format: src/life-home.js. */
 .life-notes, .life-app { --app: var(--text); }
 /* Brand colors, as on the Mac (2026-12-02): Samford blue, Fidelity green, Apple Health pink, KPMG blue. */
 [data-app="study"] { --app: #376693; } [data-app="money"] { --app: #368727; }
-[data-app="health"] { --app: #ff2d55; } [data-app="books"] { --app: #b8860b; } [data-app="career"] { --app: #1e49e2; }
+[data-app="health"] { --app: #ff2d55; } [data-app="library"] { --app: #b8860b; } [data-app="career"] { --app: #1e49e2; }
 @media (prefers-color-scheme: dark) {
   [data-app="study"] { --app: #376693; } [data-app="money"] { --app: #368727; }
-  [data-app="health"] { --app: #ff2d55; } [data-app="books"] { --app: #ffd166; } [data-app="career"] { --app: #1e49e2; }
+  [data-app="health"] { --app: #ff2d55; } [data-app="library"] { --app: #ffd166; } [data-app="career"] { --app: #1e49e2; }
 }
 .life-open { display: flex; align-items: center; gap: 4px; padding: 0; background: none; color: var(--app); text-align: left; }
 .life-open svg { width: 16px; height: 16px; }

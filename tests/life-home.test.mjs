@@ -63,7 +63,7 @@ test('app pages: tabs, cards, charts and rows are kept; junk dropped; old array 
   assert.deepEqual(s.apps.health.tabs[0].sections[0].chart.bars[0].stack, [600, 1200]);
   assert.equal(s.apps.study.tabs[1].sections[0].rows[0].mark, 80);
   assert.equal(s.apps.money.tabs[1].sections[0].rows[0].items[0].value, '$12.34');
-  assert.deepEqual(s.apps.books.tabs.map((t) => t.label), ['']); // array form
+  assert.deepEqual(s.apps.library.tabs.map((t) => t.label), ['']); // array form
   const doc = JSON.parse(SAMPLE);
   doc.apps = { money: { tabs: [{ label: 'X', sections: [null, { rows: [{ sub: 'no title' }] }, { title: 'Kept', rows: [{ title: 'x', value: 5, bar: 140, tone: 'odd' }] }] }, { label: 'Empty', sections: [] }] } };
   const p = parseSnapshot(JSON.stringify(doc)).snapshot;
@@ -90,19 +90,19 @@ test('a snapshot saved by the first version (app pages as section lists) still l
 
 test('check marks on app page rows: parsed, applied from ops (latest tap wins), junk ignored', () => {
   const doc = JSON.parse(SAMPLE);
-  doc.apps = { books: { tabs: [{ label: 'Studies', sections: [{ title: 'Plan', rows: [
-    { title: 'Day 1', value: 'Done', tone: 'good', check: { app: 'books', key: 'study|p|s1', done: true } },
-    { title: 'Day 2', value: 'Next', check: { app: 'books', key: 'study|p|s2', done: false } },
+  doc.apps = { library: { tabs: [{ label: 'Studies', sections: [{ title: 'Plan', rows: [
+    { title: 'Day 1', value: 'Done', tone: 'good', check: { app: 'library', key: 'study|p|s1', done: true } },
+    { title: 'Day 2', value: 'Next', check: { app: 'library', key: 'study|p|s2', done: false } },
     { title: 'No check', check: { key: 'x' } },
   ] }] }] } };
   const s = parseSnapshot(JSON.stringify(doc)).snapshot;
-  const rows = s.apps.books.tabs[0].sections[0].rows;
-  assert.deepEqual(rows[1].check, { app: 'books', key: 'study|p|s2', done: false });
+  const rows = s.apps.library.tabs[0].sections[0].rows;
+  assert.deepEqual(rows[1].check, { app: 'library', key: 'study|p|s2', done: false });
   assert.equal('check' in rows[2], false);
-  const v = applyOps(s, [makeOp({ op: 'check', app: 'books', key: 'study|p|s2', done: true }), makeOp({ op: 'check', app: 'books', key: 'study|p|s1', done: true }),
-    makeOp({ op: 'check', app: 'books', key: 'study|p|s1', done: false })]).apps.books.tabs[0].sections[0].rows;
+  const v = applyOps(s, [makeOp({ op: 'check', app: 'library', key: 'study|p|s2', done: true }), makeOp({ op: 'check', app: 'library', key: 'study|p|s1', done: true }),
+    makeOp({ op: 'check', app: 'library', key: 'study|p|s1', done: false })]).apps.library.tabs[0].sections[0].rows;
   assert.deepEqual([v[0].check.done, v[0].value, v[1].check.done, v[1].value, v[1].tone], [false, '', true, 'Done', 'good']);
-  assert.equal(applyOps(s, []).apps.books.tabs[0].sections[0].rows[1].value, 'Next');
+  assert.equal(applyOps(s, []).apps.library.tabs[0].sections[0].rows[1].value, 'Next');
 });
 
 test('the Career page comes through like the other apps', () => {
@@ -110,7 +110,7 @@ test('the Career page comes through like the other apps', () => {
   doc.apps = { career: { sub: 'Updated', tabs: [{ label: 'People', sections: [{ title: 'Firm', rows: [{ title: 'A person', sub: 'Role', items: [{ title: 'a@b.c', sub: 'Email' }] }] }] }] } };
   const s = parseSnapshot(JSON.stringify(doc)).snapshot;
   assert.equal(s.apps.career.tabs[0].sections[0].rows[0].items[0].title, 'a@b.c');
-  assert.deepEqual(s.apps.books.tabs, []);
+  assert.deepEqual(s.apps.library.tabs, []);
 });
 
 test('calendar days start today, and a day lays out like a timeline', () => {
@@ -164,4 +164,18 @@ test("another person's calendar comes apart and joins the days only when asked",
   assert.equal(cal.days.find((d) => d.date === '2026-11-29').events.some((e) => e.other), false); // the copy itself is untouched
   delete doc.calendar.other;
   assert.equal(parseSnapshot(JSON.stringify(doc)).snapshot.calendar.other, null);
+});
+
+test('Library reads old phone pages and stored snapshots while preferring the new app key', () => {
+  const doc = JSON.parse(SAMPLE);
+  const legacy = { tabs: [{ label: 'Studies', sections: [{ rows: [{ title: 'Session', check: { app: 'books', key: 'study|p|s', done: false } }] }] }] }; // old name kept: saved phone data fixture
+  doc.apps = { books: legacy }; // old name kept: saved phone data fixture
+  const parsed = parseSnapshot(JSON.stringify(doc)).snapshot;
+  assert.equal(parsed.apps.library.tabs[0].sections[0].rows[0].check.app, 'library');
+  assert.deepEqual(normalizeStored(doc).apps.library, parsed.apps.library);
+  const checked = applyOps(parsed, [makeOp({ op: 'check', app: 'books', key: 'study|p|s', done: true })]); // old name kept: saved operations fixture
+  assert.equal(checked.apps.library.tabs[0].sections[0].rows[0].check.done, true);
+  doc.apps.library = { tabs: [{ label: 'Library', sections: [{ title: 'Current page' }] }] };
+  assert.equal(parseSnapshot(JSON.stringify(doc)).snapshot.apps.library.tabs[0].label, 'Library');
+  assert.equal(normalizeStored(doc).apps.library.tabs[0].label, 'Library');
 });

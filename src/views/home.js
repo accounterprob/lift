@@ -62,7 +62,7 @@ function draw(ctx, depth = 0) {
     ${sendBlock(ops)}
     ${calendarBlock(view, ctx.container.clientWidth - 32)}
     <div class="section">Apps</div>
-    <div class="life-notes-list">${['study', 'money', 'health', 'career', 'books'].map((k) => headBlock(view, k)).join('')}</div>
+    <div class="life-notes-list">${['study', 'money', 'health', 'career', 'library'].map((k) => headBlock(view, k)).join('')}</div>
   </div>${picker}`;
   placeStrip(ctx.container);
   fitCalendar(ctx, depth);

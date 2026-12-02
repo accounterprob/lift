@@ -6,7 +6,10 @@
 export const SNAP_KEY = 'lifehome.snapshot';
 export const OPS_KEY = 'lifehome.ops';
 export const SENT_KEY = 'lifehome.sentAt';
-export const NAMES = { study: 'Study', money: 'Money', health: 'Health', books: 'Books', career: 'Career' };
+export const NAMES = { study: 'Study', money: 'Money', health: 'Health', library: 'Library', career: 'Career' };
+
+// Old name kept: saved phone files / snapshots may still have apps.books.
+const appId = (id) => id === 'books' ? 'library' : id; // old name kept: saved check operations
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HM = /^\d{2}:\d{2}$/;
@@ -33,7 +36,7 @@ export function parseSnapshot(text) {
   if (!doc || doc.kind !== 'life-phone' || doc.v !== 1 || !Array.isArray(doc.todo) || Number.isNaN(Date.parse(doc.at))) {
     return { error: "That isn't a Life file. Pick life-phone.json." };
   }
-  const apps = Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(doc.apps?.[k])]));
+  const apps = Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(doc.apps?.[k] ?? (k === 'library' ? doc.apps?.books : undefined))]));
   return {
     snapshot: {
       at: doc.at,
@@ -46,6 +49,7 @@ export function parseSnapshot(text) {
       })),
       calendar: calendarOf(doc.calendar),
       apps,
+      // Old name kept: saved data (book-summary field).
       books: arr(doc.books).filter((i) => i && str(i.label) && str(i.value)).map((i) => ({ label: i.label, value: i.value, note: str(i.note) })),
     },
   };
@@ -159,7 +163,7 @@ export function clock12(hm) {
 //     rows?: [{ title, sub?, value?, tone?, bar?: 0-100, mark?: 0-100, items?: [{ title, sub?, value? }],  list; items expand
 //              tab?: 'Tab label'   tapping the row opens that tab of the same page (items then always show)
 //              check?: { app, key, done } }] }   a check mark the owner can tap: becomes op 'check' {app, key, done},
-//              which the Mac hands to that app's window.lifeCheck(key, done) (e.g. Books' study sessions)
+//              which the Mac hands to that app's window.lifeCheck(key, done) (e.g. Library's study sessions)
 //   tone: good | warn | bad. A plain array of sections (the first version) is one untitled tab.
 const TONES = new Set(['good', 'warn', 'bad']);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -176,7 +180,7 @@ function section(s) {
     chart: bars.length ? { unit: str(s.chart.unit), legend: arr(s.chart.legend).map(String).slice(0, 6), bars: bars.map((b) => ({ label: str(b.label), value: num(b.value) ?? 0, stack: arr(b.stack).map((v) => Math.max(0, num(v) ?? 0)).slice(0, 6) })) } : null,
     rows: arr(s.rows).filter((x) => x && str(x.title)).map((x) => ({
       ...line(x), tone: TONES.has(x.tone) ? x.tone : '', tab: str(x.tab), bar: pct(x.bar), mark: pct(x.mark), items: arr(x.items).filter((i) => i && str(i.title)).map(line),
-      ...(str(x.check?.app) && str(x.check?.key) ? { check: { app: x.check.app, key: x.check.key, done: !!x.check.done } } : {}),
+      ...(str(x.check?.app) && str(x.check?.key) ? { check: { app: appId(x.check.app), key: x.check.key, done: !!x.check.done } } : {}),
     })),
   };
 }
@@ -194,8 +198,9 @@ export function appPage(v) {
 /** A snapshot saved by an older version (e.g. app pages as plain section lists) in today's shape. */
 export function normalizeStored(snap) {
   if (!snap || typeof snap !== 'object') return null;
+  // Old name kept: saved data (book-summary field).
   return { ...snap, todo: arr(snap.todo), books: arr(snap.books), applied: arr(snap.applied), calendar: calendarOf(snap.calendar),
-    apps: Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(snap.apps?.[k])])) };
+    apps: Object.fromEntries(Object.keys(NAMES).map((k) => [k, appPage(snap.apps?.[k] ?? (k === 'library' ? snap.apps?.books : undefined))])) };
 }
 
 /** What Home shows: the snapshot with the owner's stored edits (hide, Nothing to add, check marks) applied on top. */
@@ -207,7 +212,7 @@ export function applyOps(snapshot, ops) {
   for (const o of arr(ops)) {
     if (o.op === 'hide') arr(o.keys).forEach((k) => hidden.add(k));
     else if (o.op === 'nospend') arr(o.days).forEach((d) => marked.add(d));
-    else if (o.op === 'check') checks.set(`${o.app}|${o.key}`, !!o.done);
+    else if (o.op === 'check') checks.set(`${appId(o.app)}|${o.key}`, !!o.done);
   }
   const todo = snapshot.todo.filter((r) => !r.hide.some((k) => hidden.has(k)) && !(r.days.length && r.days.every((d) => marked.has(d))));
   if (!checks.size || !snapshot.apps) return { ...snapshot, todo };
