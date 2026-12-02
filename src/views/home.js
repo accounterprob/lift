@@ -150,7 +150,7 @@ function calendarBlock(view, W) {
   const adTodo = adKeys.map((key) => { const k = view.todo.findIndex((r) => r.key === key); const r = view.todo[k]; return r ? `<div class="tl-adtodo"><i></i><span>${esc(r.title)}</span>${r.copy ? `<button class="tl-copy" data-copy="${k}">Copy</button>` : ''}</div>` : ''; }).join('');
   const adMax = Math.max(0, ...layouts.map((L, k) => (near(days[k]) ? L.allDay.length + (k === t0 ? adKeys.length : 0) : 0)));
   const allDay = adMax ? `<div class="cal-row cal-allday" style="${grid};height:${adMax * 26 + 6}px"><span class="cal-gut">all-day</span>${layouts.map((L, k) => `<div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, days[k].date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}${k === t0 ? adTodo : ''}</div>`).join('')}</div>` : '';
-  const labels = []; for (let h = Math.ceil(from / 60); h <= Math.floor(to / 60); h++) labels.push(`<span style="top:${px(h * 60)}px">${hourLabel(h)}</span>`);
+  const labels = []; for (let h = Math.ceil(from / 60); h <= Math.floor(to / 60); h++) if (!showNow || Math.abs(px(h * 60) - px(nowM)) >= 15) labels.push(`<span style="top:${px(h * 60)}px">${hourLabel(h)}</span>`); // the now label wins a tie
   const gutter = `<div class="cal-gut tl-gut">${labels.join('')}${showNow ? `<span class="tl-now-label" style="top:${px(nowM)}px">${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span>` : ''}</div>`;
   const lines = `background-position:0 ${px(Math.ceil(from / 60) * 60)}px;--hour:${HOUR}px`;
   const extra = view.calendar.today?.date === today ? view.calendar.today : null;

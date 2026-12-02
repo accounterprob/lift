@@ -64,3 +64,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-02 08:45 CT, Opus 5.5:** Home calendar: hours from the Mac's event-based `range`, no sleep overlay, no-time to-dos (`calendar.today.allday`) in today's all-day cell, stronger today tint. v104.
 
 **2026-12-02 08:52 CT, Opus 5.5:** Home calendar: no tint on today; all-day row fits its chips. v105.
+
+**2026-12-02 08:53 CT, Opus 5.5:** Home calendar: an hour label the current-time label would overlap is hidden (like Apple Calendar).
