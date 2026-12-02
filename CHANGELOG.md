@@ -40,3 +40,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-01 20:28 CT, Opus 5.5:** Home: Today + Next 7 days from the Mac's calendar (life-phone.json `calendar`, read-only) replace the per-app notes; an Apps section lists every app's heading. v86.
 
 **2026-12-01 20:33 CT, Opus 5.5:** Home calendar is a one-day timeline (like the Mac's), ‹ Today › through the copy's days; `calendarDays` and `dayLayout` replace `calendarView`. v87.
+
+**2026-12-01 20:40 CT, Opus 5.5:** Home calendar: solid color blocks like a planner (month, weekday + circled date), the Mac's timed to-dos as pills (`calendar.today`: todos + Study's classes in Study blocks). v88.

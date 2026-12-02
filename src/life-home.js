@@ -52,7 +52,9 @@ export function parseSnapshot(text) {
 }
 
 // ---------- Calendar (read-only copy of the Mac's Home calendar, 2026-12-01; replaced the Life notes) ----------
-//   calendar: { at, days: [{ date: 'YYYY-MM-DD', events: [{ title, calendar, color: '#RRGGBB', allDay, start: 'HH:MM', end: 'HH:MM', location }] }] }
+//   calendar: { at, days: [{ date: 'YYYY-MM-DD', events: [{ title, calendar, color: '#RRGGBB', allDay, start: 'HH:MM', end: 'HH:MM', location }] }],
+//     today: { date, todos: [{ tag, app, title, at: 'HH:MM', due }], study: ['Class · 12 points left'] } }
+//   today = the Mac's timed to-dos for that day (due now or later) and Study's classes due, shown on that day's timeline.
 // Today plus the next 7 days as of `at`; the Mac already left out the calendars Home hides. null = none sent.
 export function calendarOf(c) {
   if (!c || typeof c !== 'object' || Number.isNaN(Date.parse(c.at))) return null;
@@ -65,6 +67,11 @@ export function calendarOf(c) {
         start: HM.test(e.start) ? e.start : '', end: HM.test(e.end) ? e.end : '', location: str(e.location),
       })),
     })),
+    today: c.today && DAY.test(c.today.date) ? {
+      date: c.today.date,
+      todos: arr(c.today.todos).filter((t) => t && str(t.title) && HM.test(t.at)).map((t) => ({ tag: str(t.tag), app: str(t.app), title: t.title, at: t.at, due: !!t.due })),
+      study: arr(c.today.study).map(str).filter(Boolean),
+    } : null,
   };
 }
 /** The days Home can show, as of today (the copy may be days old): today first (empty if the copy lacks it), then later days. */
@@ -90,6 +97,12 @@ export function dayLayout(events) {
   flush();
   return { allDay: events.filter((e) => e.allDay), timed: out,
     from: Math.min(7 * 60, ...timed.map((x) => Math.floor(x.s / 60) * 60)), to: Math.max(22 * 60, ...timed.map((x) => Math.ceil(x.f / 60) * 60)) };
+}
+/** Text color for a solid calendar color: dark on light colors (yellow), white otherwise. */
+export function ink(hex) {
+  if (!/^#[0-9A-F]{6}$/i.test(hex || '')) return '#fff';
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#141414' : '#fff';
 }
 /** '13:05' -> '1:05 PM'; '24:00' (an event running past midnight) -> '12:00 AM'. */
 export function clock12(hm) {

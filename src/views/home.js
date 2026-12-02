@@ -1,7 +1,7 @@
 import { esc } from '../utils.js';
 import {
   SNAP_KEY, OPS_KEY, SENT_KEY, NAMES, normalizeStored, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
-  makeOp, changesFile, relTime, isStale, sentLabel, localDay, calendarDays, dayLayout, clock12,
+  makeOp, changesFile, relTime, isStale, sentLabel, localDay, calendarDays, dayLayout, clock12, ink,
 } from '../life-home.js';
 
 // Life's Home: the Mac's to-dos (hiding one or Nothing to add goes back to the Mac with Send), the calendar
@@ -76,29 +76,38 @@ function sendBlock(ops) {
 let calSel = '';
 const HOUR = 48; // px per hour
 const hourLabel = (h) => (h === 12 ? 'Noon' : h % 24 === 0 ? '12 AM' : `${h % 12} ${h < 12 ? 'AM' : 'PM'}`);
+const shortClock = (hm) => clock12(hm).replace(':00 ', ' ');
+const toMin = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+// Solid color blocks like a planner (Colin, 2026-12-01, from a screenshot he liked); the Mac's timed to-dos as pills.
 function calendarBlock(view) {
   const today = localDay(), days = calendarDays(view.calendar, today);
   if (!days) return '<div class="section">Today</div><div class="life-empty">Your calendar shows here once Life on your Mac sends it. Tap Update.</div>';
   let i = days.findIndex((d) => d.date === calSel); if (i < 0) i = 0;
-  const day = days[i], date = new Date(`${day.date}T12:00:00`);
-  const tomorrow = (() => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() + 1); return localDay(d); })();
-  const name = i === 0 ? 'Today' : day.date === tomorrow ? 'Tomorrow' : date.toLocaleDateString('en-US', { weekday: 'long' });
+  const day = days[i], date = new Date(`${day.date}T12:00:00`), extra = view.calendar.today?.date === day.date ? view.calendar.today : null;
+  const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes(), nowHM = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const L = dayLayout(day.events), px = (m) => ((m - L.from) / 60) * HOUR;
   const hours = []; for (let h = L.from / 60; h <= L.to / 60; h++) hours.push(`<div class="tl-hour" style="top:${px(h * 60)}px"><span>${hourLabel(h)}</span></div>`);
+  const study = i === 0 && extra ? extra.study : [];
   const evs = L.timed.map((x) => {
-    const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 18), size = h < 34 ? 'short' : h < 58 ? 'mid' : '';
-    const time = `${clock12(e.start)} to ${clock12(e.end)}`;
-    const body = size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc(clock12(e.start))}</small>`
+    const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 16), size = h < 30 ? 'short' : h < 50 ? 'mid' : '';
+    const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
+    const classes = study.length && e.title === 'Study' && e.end > nowHM && h >= 50 ? `<small class="tl-study">${study.map(esc).join('<br>')}</small>` : '';
+    const body = size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc(shortClock(e.start))}</small>`
       : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location].filter(Boolean).join(' · '))}</small>`
-      : `<b>${esc(e.title)}</b>${e.location ? `<small>${esc(e.location)}</small>` : ''}<small>${esc(time)}</small>`;
-    return `<div class="tl-ev${size ? ` ${size}` : ''}" style="--c:${e.color || 'var(--text-secondary)'};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols});width:calc(100% / ${x.cols} - 3px)">${body}</div>`;
+      : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}${classes}`;
+    return `<div class="tl-ev${size ? ` ${size}` : ''}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols});width:calc(100% / ${x.cols} - 2px)">${body}</div>`;
   }).join('');
-  const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes();
+  // A to-do that was "later" when the Mac saved the copy is due once its time passes.
+  const groups = {};
+  for (const t of (i === 0 && extra ? extra.todos : [])) if (toMin(t.at) >= L.from && toMin(t.at) <= L.to) (groups[t.at] ||= []).push({ ...t, due: t.due || t.at <= nowHM });
+  const marks = Object.entries(groups).map(([at, ts]) => `<div class="tl-mark" style="top:${px(toMin(at))}px">${ts.map((t) =>
+    `<span class="tl-todo${t.due ? ' due' : ''}" data-app="${esc(t.app)}"><i></i>${esc(t.title)}<small>${esc(shortClock(at))}</small></span>`).join('')}</div>`).join('');
   const now = i === 0 && nowM >= L.from && nowM <= L.to ? `<div class="tl-now" style="top:${px(nowM)}px"><span>${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span></div>` : '';
-  const allDay = L.allDay.length ? `<div class="tl-allday"><span>all-day</span><div>${L.allDay.map((e) => `<div class="tl-chip" style="--c:${e.color || 'var(--text-secondary)'}">${esc(e.title)}</div>`).join('')}</div></div>` : '';
-  return `<div class="life-cal-head"><div><div class="life-cal-name">${esc(name)}</div><div class="life-cal-date">${esc(date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}</div></div>
+  const allDay = L.allDay.length ? `<div class="tl-allday"><span>all-day</span><div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" style="--c:${bg};--ink:${ink(bg)}">${esc(e.title)}</div>`; }).join('')}</div></div>` : '';
+  return `<div class="life-cal-head"><div><div class="life-cal-name">${esc(date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
+      <div class="life-cal-day"><span>${esc(date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase())}</span><b${i === 0 ? ' class="today"' : ''}>${date.getDate()}</b>${i === 1 ? '<em>Tomorrow</em>' : ''}</div></div>
     <div class="life-cal-nav"><button class="life-pill" data-calday="${esc(days[i - 1]?.date || '')}" ${i ? '' : 'disabled'} aria-label="Previous day">‹</button><button class="life-pill" data-calday="" ${i ? '' : 'disabled'}>Today</button><button class="life-pill" data-calday="${esc(days[i + 1]?.date || '')}" ${days[i + 1] ? '' : 'disabled'} aria-label="Next day">›</button></div></div>
-    <div class="life-cal">${day.events.length ? '' : '<div class="life-empty">Nothing on your calendar.</div>'}${allDay}<div class="tl" style="height:${px(L.to) + 10}px">${hours.join('')}<div class="tl-events">${evs}</div>${now}</div></div>`;
+    <div class="life-cal">${day.events.length ? '' : '<div class="life-empty">Nothing on your calendar.</div>'}${allDay}<div class="tl" style="height:${px(L.to) + 10}px">${hours.join('')}<div class="tl-events">${evs}${marks}</div>${now}</div></div>`;
 }
 
 // Each app: a heading that opens its page (the per-app notes went 2026-12-01 to make room for the calendar).

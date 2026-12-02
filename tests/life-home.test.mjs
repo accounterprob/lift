@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay, calendarDays, dayLayout, clock12 } from '../src/life-home.js';
+import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay, calendarDays, dayLayout, clock12, ink } from '../src/life-home.js';
 
 const SAMPLE = readFileSync(new URL('../tools/sample-life-phone.json', import.meta.url), 'utf8');
 const snap = () => parseSnapshot(SAMPLE).snapshot;
@@ -125,4 +125,9 @@ test('calendar days start today, and a day lays out like a timeline', () => {
   assert.deepEqual([L.allDay.length, L.from, L.to], [1, 420, 1320]);
   assert.deepEqual([dayLayout([ev('early', '05:30', '06:00'), ev('late', '22:00', '23:15')]).from, dayLayout([ev('late', '22:00', '23:15')]).to], [300, 1440]);
   assert.deepEqual(['00:15', '09:05', '12:00', '13:30', '24:00'].map(clock12), ['12:15 AM', '9:05 AM', '12:00 PM', '1:30 PM', '12:00 AM']);
+  const today = snap().calendar.today;
+  assert.equal(today.date, '2026-11-29');
+  assert.deepEqual(today.todos, [{ tag: 'Health', app: 'health', title: 'Example timed to-do', at: '20:00', due: false }]); // untimed dropped
+  assert.deepEqual(today.study, ['Example 101 · 12 points left']);
+  assert.deepEqual([ink('#FFCC00'), ink('#376693'), ink('bad')], ['#141414', '#fff', '#fff']);
 });

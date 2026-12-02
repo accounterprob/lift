@@ -90,7 +90,25 @@
           }
         ]
       }
-    ]
+    ],
+    "today": {
+      "date": "2026-11-29",
+      "todos": [
+        {
+          "tag": "Health",
+          "app": "health",
+          "title": "Example timed to-do",
+          "at": "20:00",
+          "due": false
+        },
+        {
+          "title": "no time"
+        }
+      ],
+      "study": [
+        "Example 101 \u00b7 12 points left"
+      ]
+    }
   },
   "books": [
     {
