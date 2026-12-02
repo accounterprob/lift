@@ -80,3 +80,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-02 10:43 CT, Opus 5.5:** Home calendar: the Mac now sends a year back and a year ahead (was 2 weeks back, 7 days ahead); the strip skips placing itself while hidden so it can't settle on the first day (082c113).
 
 **2026-12-02 10:56 CT, Opus 5.5:** App colors now match brand colors and Apple Calendar: Study Samford blue #376693, Money Fidelity green #368727, Health Apple Health pink #FF2D55, Career KPMG blue #1E49E2 (new); Study pill rings Samford blue.
+
+**2026-12-02 13:14 CT, Opus 5.5:** Home tab calendar (same as Mac): short events (e.g. 30 min) no longer get their title cut off when the window is not full screen. The block stays inside its slot (12-15 px), uses 11 px text, and draws above the next event.

@@ -117,7 +117,7 @@ function sleepHTML(s, px, from, to) {
 let calEvents = []; // events drawn, by data-ev index, for the details popup
 const evRef = (e, date) => calEvents.push({ ...e, date }) - 1;
 function eventHTML(view, x, px, date) {
-  const e = x.e, h = Math.max(px(x.f) - px(x.s) - 3, 15);
+  const e = x.e, h = Math.max(px(x.f) - px(x.s) - 3, Math.min(15, Math.max(px(x.f) - px(x.s) - 1, 12)));
   const mine = e.title === 'Study' && !e.other ? (view.calendar.study || []).find((s) => s.date === date && s.at === e.start) : null;
   const size = mine ? '' : h < 30 ? 'short' : h < 50 ? 'mid' : '';
   const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
