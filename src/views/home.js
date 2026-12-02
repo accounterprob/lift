@@ -13,22 +13,10 @@ export function renderHomeTab(ctx) {
   const root = ctx.container;
   const onClick = (e) => handleClick(ctx, e);
   root.addEventListener('click', onClick);
-  // A sideways swipe on the calendar steps a day, like ‹ › (Colin, 2026-12-01: same as the Mac's trackpad).
-  let sx = 0, sy = 0, on = false;
-  const down = (e) => { on = !!e.target.closest('.life-cal'); if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } };
-  const up = (e) => {
-    if (!on || !calNav || !ctx.isCurrent()) return;
-    on = false;
-    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    const j = calNav.i + (dx < 0 ? 1 : -1);
-    if (j < 0 || j >= calNav.dates.length) return;
-    calSel = calNav.dates[j]; closeEvent();
-    const y = root.scrollTop; draw(ctx); root.scrollTop = y;
-  };
-  root.addEventListener('touchstart', down, { passive: true });
-  root.addEventListener('touchend', up, { passive: true });
-  ctx.onDispose(() => { root.removeEventListener('click', onClick); root.removeEventListener('touchstart', down); root.removeEventListener('touchend', up); });
+  // The calendar strip scrolls natively (a finger swipe glides and settles on a day): keep the month and ‹ Today › in step.
+  const onScroll = (e) => { if (e.target.classList?.contains('cal-scroll')) calNavState(root, e.target); };
+  root.addEventListener('scroll', onScroll, true);
+  ctx.onDispose(() => { root.removeEventListener('click', onClick); root.removeEventListener('scroll', onScroll, true); });
   draw(ctx);
   return () => ctx.dispose();
 }
@@ -70,10 +58,11 @@ function draw(ctx, depth = 0) {
     <div class="section">To do</div>
     <div class="list life-todo">${todoRows(view)}</div>
     ${sendBlock(ops)}
-    ${calendarBlock(view)}
+    ${calendarBlock(view, ctx.container.clientWidth - 32)}
     <div class="section">Apps</div>
     <div class="life-notes-list">${['study', 'money', 'health', 'career', 'books'].map((k) => headBlock(view, k)).join('')}</div>
   </div>${picker}`;
+  placeStrip(ctx.container);
   fitCalendar(ctx, depth);
 }
 
@@ -100,73 +89,106 @@ function sendBlock(ops) {
   return `<div class="life-send"><button class="btn-secondary" data-act="send">${esc(label)}</button><p>${hint}</p></div>`;
 }
 
-// Calendar (2026-12-01; replaced the Life notes): the Mac's copy, one day as a timeline like Apple Calendar's Day view
-// (Colin: not a list), Today first, ‹ › through the next 7 days. Read-only.
-let calSel = '';
+// Calendar (2026-12-01; replaced the Life notes): the Mac's copy as one strip of days that scrolls sideways (Colin: smooth,
+// like the Mac's trackpad), a day per screen width, solid color blocks like a planner; ‹ Today › slide. Read-only.
+let calPos = null; // scroll position in days; null = start on today
 let HOUR = 48; // px per hour; fitCalendar sets it so the day fits the screen once scrolled to the calendar
 const hourLabel = (h) => (h === 12 ? 'Noon' : h % 24 === 0 ? '12 AM' : `${h % 12} ${h < 12 ? 'AM' : 'PM'}`);
 const shortClock = (hm) => clock12(hm).replace(':00 ', ' ');
 const toMin = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
-// Solid color blocks like a planner (Colin, 2026-12-01, from a screenshot he liked); the Mac's timed to-dos as pills.
+const bedMin = (t) => { const m = toMin(t); return m < 720 ? m + 1440 : m; }; // after-midnight bedtimes stay late
 let calHours = 0;
-let calNav = null; // { dates, i }: the day drawn, for swiping
-// Sleep (2026-12-01): striped above the wake-up and below bedtime; usual times (no night recorded) a dashed line.
-function sleepHTML(s, px, from, to, bedMin) {
+let calNav = null; // { dates, t0, colW }: the strip drawn
+// Sleep (2026-12-01): striped above the wake-up and below bedtime; usual times (no night recorded) a dashed line. A band
+// too thin for its label (or a time past the view's edge) puts the label just outside the line, in the day.
+function sleepHTML(s, px, from, to) {
   if (!s) return '';
   let out = '';
-  if (s.wake) out += `<div class="tl-sleep wake${s.wakeUsual ? ' usual' : ''}" style="top:0;height:${px(Math.max(from, toMin(s.wake))) - px(from)}px"><span>${s.wakeUsual ? 'Usually up' : 'Woke'} ${esc(clock12(s.wake))}</span></div>`;
-  if (s.bed) {
-    const b = bedMin(s.bed), y = b < to ? px(b) : px(to) - 14;
-    out += `<div class="tl-sleep bed${s.bedUsual ? ' usual' : ''}${b < to ? '' : ' late'}" style="top:${y}px;height:${px(to) - y}px"><span>${s.bedUsual ? 'Usually asleep' : 'Asleep'} ${esc(clock12(s.bed))}</span></div>`;
-  }
+  if (s.wake) { const h = px(Math.min(to, Math.max(from, toMin(s.wake)))) - px(from);
+    out += `<div class="tl-sleep wake${s.wakeUsual ? ' usual' : ''}${h < 16 ? ' thin' : ''}" style="top:0;height:${h}px"><span>${s.wakeUsual ? 'Usually up' : 'Woke'} ${esc(clock12(s.wake))}</span></div>`; }
+  if (s.bed) { const y = px(Math.max(from, Math.min(to, bedMin(s.bed))));
+    out += `<div class="tl-sleep bed${s.bedUsual ? ' usual' : ''}${px(to) - y < 16 ? ' thin' : ''}" style="top:${y}px;height:${px(to) - y}px"><span>${s.bedUsual ? 'Usually asleep' : 'Asleep'} ${esc(clock12(s.bed))}</span></div>`; }
   return out;
 }
-let calEvents = []; // events drawn, by data-ev index, for the details sheet
+let calEvents = []; // events drawn, by data-ev index, for the details popup
 const evRef = (e, date) => calEvents.push({ ...e, date }) - 1;
-function calendarBlock(view) {
+function eventHTML(view, x, px, date) {
+  const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 16);
+  const mine = e.title === 'Study' ? (view.calendar.study || []).find((s) => s.date === date && s.at === e.start) : null;
+  const size = mine ? '' : h < 30 ? 'short' : h < 50 ? 'mid' : '';
+  const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
+  const exam = /\b(EXAM|FINAL)\b/i.test(e.title) && (view.calendar.exams || []).find((y) => y.date === date && e.title.includes(y.cls)), ready = exam ? `${exam.ready}% ready` : '';
+  // Study's classes as white pills after "Study  time" (today: points left + Copy; later days: the plan, dashed circle).
+  const classes = mine ? `<div class="tl-study"><span class="tl-study-head"><b>${esc(e.title)}</b><small>${esc(shortClock(e.start))}</small></span>${mine.rows.map((s) => { const k = s.key ? view.todo.findIndex((r) => r.key === s.key && r.copy) : -1;
+    const [name, ...pts] = s.label.split(' · ');
+    return `<div class="tl-study-row${s.key ? '' : ' planned'}"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · ').replace(/ left today$/, ' left'))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : ''}</div>`; }).join('')}</div>` : '';
+  const body = classes || (size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), e.location, ready].filter(Boolean).join(' · '))}</small>`
+    : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location, ready].filter(Boolean).join(' · '))}</small>`
+    : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}${ready ? `<small class="tl-ready">${esc(ready)}</small>` : ''}`);
+  return `<div class="tl-ev${size ? ` ${size}` : ''}" data-ev="${evRef(e, date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols} + 2px);width:calc(100% / ${x.cols} - 4px)">${body}</div>`;
+}
+function calendarBlock(view, W) {
   calEvents = [];
   const today = localDay(), days = calendarDays(view.calendar, today);
   if (!days) return '<div class="section">Today</div><div class="life-empty">Your calendar shows here once Life on your Mac sends it. Tap Update.</div>';
-  const t0 = days.findIndex((d) => d.date === today);
+  const t0 = days.findIndex((d) => d.date === today), colW = Math.max(200, Math.floor(W - 54));
+  calNav = { dates: days.map((x) => x.date), t0, colW };
   const tomorrow = (() => { const x = new Date(`${today}T12:00:00`); x.setDate(x.getDate() + 1); return localDay(x); })();
-  let i = calSel ? days.findIndex((d) => d.date === calSel) : t0; if (i < 0) i = t0;
-  calNav = { dates: days.map((x) => x.date), i };
-  const day = days[i], date = new Date(`${day.date}T12:00:00`), extra = view.calendar.today?.date === day.date ? view.calendar.today : null;
-  const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes(), nowHM = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const L = dayLayout(day.events, view.calendar.range || undefined);
-  // Room for the day's sleep marks: wake-up and bedtime inside the view, with ~20 min for their labels.
-  const sl = (view.calendar.sleep || []).find((s) => s.date === day.date), bedMin = (t) => { const m = toMin(t); return m < 720 ? m + 1440 : m; };
-  if (sl?.wake) { const w = toMin(sl.wake); let f = Math.floor(w / 30) * 30; if (w - f < 20) f -= 30; L.from = Math.min(L.from, Math.max(0, f)); }
-  if (sl?.bed && bedMin(sl.bed) < 1440) { const b = bedMin(sl.bed); let t2 = Math.ceil(b / 30) * 30; if (t2 - b < 20) t2 += 30; L.to = Math.max(L.to, Math.min(1440, t2)); }
-  const px = (m) => ((m - L.from) / 60) * HOUR;
-  calHours = (L.to - L.from) / 60;
-  const hours = []; for (let h = Math.ceil(L.from / 60); h <= Math.floor(L.to / 60); h++) hours.push(`<div class="tl-hour" style="top:${px(h * 60)}px"><span>${hourLabel(h)}</span></div>`);
-  const isToday = i === t0, blocks = (view.calendar.study || []).filter((s) => s.date === day.date);
-  const evs = L.timed.map((x) => {
-    const e = x.e, h = Math.max(px(x.f) - px(x.s) - 2, 16), mine = e.title === 'Study' ? blocks.find((s) => s.at === e.start) : null;
-    const size = mine ? '' : h < 30 ? 'short' : h < 50 ? 'mid' : '';
-    const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
-    const exam = /\b(EXAM|FINAL)\b/i.test(e.title) && (view.calendar.exams || []).find((y) => y.date === day.date && e.title.includes(y.cls)), ready = exam ? `${exam.ready}% ready` : '';
-    // Study's classes as white pills after "Study  time" (today: points left + Copy; later days: the plan, dashed circle).
-    const classes = mine ? `<div class="tl-study"><span class="tl-study-head"><b>${esc(e.title)}</b><small>${esc(shortClock(e.start))}</small></span>${mine.rows.map((s) => { const k = s.key ? view.todo.findIndex((r) => r.key === s.key && r.copy) : -1;
-      const [name, ...pts] = s.label.split(' · ');
-      return `<div class="tl-study-row${s.key ? '' : ' planned'}"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · ').replace(/ left today$/, ' left'))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : ''}</div>`; }).join('')}</div>` : '';
-    const body = classes || (size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), e.location, ready].filter(Boolean).join(' · '))}</small>`
-      : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location, ready].filter(Boolean).join(' · '))}</small>`
-      : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}${ready ? `<small class="tl-ready">${esc(ready)}</small>` : ''}`);
-    return `<div class="tl-ev${size ? ` ${size}` : ''}" data-ev="${evRef(e, day.date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols});width:calc(100% / ${x.cols} - 2px)">${body}</div>`;
+  const range = view.calendar.range || undefined, layouts = days.map((d) => dayLayout(d.events, range));
+  const near = (d) => { const a = new Date(`${today}T12:00:00`), b = new Date(`${d.date}T12:00:00`); return Math.abs(b - a) <= 7 * 864e5 + 3600e3; };
+  // Hours: the Mac's usual waking day, stretched for events in the two weeks around today (older days clip).
+  let from = range?.from ?? 420, to = range?.to ?? 1320;
+  days.forEach((d, k) => { if (near(d)) { from = Math.min(from, layouts[k].from); to = Math.max(to, layouts[k].to); } });
+  const px = (m) => ((m - from) / 60) * HOUR;
+  calHours = (to - from) / 60;
+  const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes(), nowHM = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, showNow = t0 >= 0 && nowM >= from && nowM <= to;
+  const grid = `grid-template-columns:54px repeat(${days.length}, ${colW}px)`;
+  const heads = `<div class="cal-row cal-dh" style="${grid}"><span class="cal-gut"></span>${days.map((x) => { const dt = new Date(`${x.date}T12:00:00`);
+    return `<div><span>${esc(dt.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase())}</span><b${x.date === today ? ' class="today"' : ''}>${dt.getDate()}</b>${x.date === tomorrow ? '<em>Tomorrow</em>' : ''}</div>`; }).join('')}</div>`;
+  const adMax = Math.max(0, ...layouts.filter((L, k) => near(days[k])).map((L) => L.allDay.length));
+  const allDay = adMax ? `<div class="cal-row cal-allday" style="${grid};height:${adMax * 22 + 6}px"><span class="cal-gut">all-day</span>${layouts.map((L, k) => `<div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, days[k].date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}</div>`).join('')}</div>` : '';
+  const labels = []; for (let h = Math.ceil(from / 60); h <= Math.floor(to / 60); h++) labels.push(`<span style="top:${px(h * 60)}px">${hourLabel(h)}</span>`);
+  const gutter = `<div class="cal-gut tl-gut">${labels.join('')}${showNow ? `<span class="tl-now-label" style="top:${px(nowM)}px">${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span>` : ''}</div>`;
+  const lines = `background-position:0 ${px(Math.ceil(from / 60) * 60)}px;--hour:${HOUR}px`;
+  const extra = view.calendar.today?.date === today ? view.calendar.today : null;
+  const cols = days.map((x, k) => {
+    const isToday = k === t0, sl = (view.calendar.sleep || []).find((s) => s.date === x.date);
+    // A to-do that was "later" when the Mac saved the copy is due once its time passes.
+    const groups = {};
+    for (const t of (isToday && extra ? extra.todos : [])) if (toMin(t.at) >= from && toMin(t.at) <= to) (groups[t.at] ||= []).push({ ...t, due: t.due || t.at <= nowHM });
+    const marks = Object.entries(groups).map(([at, ts]) => `<div class="tl-mark" style="top:${px(toMin(at))}px">${ts.map((t) =>
+      `<span class="tl-todo${t.due ? ' due' : ''}" data-app="${esc(t.app)}"><i></i>${esc(t.title)}<small>${esc(shortClock(at))}</small></span>`).join('')}</div>`).join('');
+    return `<div class="tl-col${isToday ? ' today' : ''}" style="${lines}">${sleepHTML(sl, px, from, to)}${layouts[k].timed.map((y) => eventHTML(view, y, px, x.date)).join('')}${marks}${isToday && showNow ? `<div class="tl-now" style="top:${px(nowM)}px"></div>` : ''}</div>`;
   }).join('');
-  // A to-do that was "later" when the Mac saved the copy is due once its time passes.
-  const groups = {};
-  for (const t of (isToday && extra ? extra.todos : [])) if (toMin(t.at) >= L.from && toMin(t.at) <= L.to) (groups[t.at] ||= []).push({ ...t, due: t.due || t.at <= nowHM });
-  const marks = Object.entries(groups).map(([at, ts]) => `<div class="tl-mark" style="top:${px(toMin(at))}px">${ts.map((t) =>
-    `<span class="tl-todo${t.due ? ' due' : ''}" data-app="${esc(t.app)}"><i></i>${esc(t.title)}<small>${esc(shortClock(at))}</small></span>`).join('')}</div>`).join('');
-  const now = isToday && nowM >= L.from && nowM <= L.to ? `<div class="tl-now" style="top:${px(nowM)}px"><span>${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span></div>` : '';
-  const allDay = L.allDay.length ? `<div class="tl-allday"><span>all-day</span><div>${L.allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, day.date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}</div></div>` : '';
-  return `<div class="life-cal-head"><div><div class="life-cal-name">${esc(date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
-      <div class="life-cal-day"><span>${esc(date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase())}</span><b${isToday ? ' class="today"' : ''}>${date.getDate()}</b>${day.date === tomorrow ? '<em>Tomorrow</em>' : ''}</div></div>
-    <div class="life-cal-nav"><button class="life-pill" data-calday="${esc(days[i - 1]?.date || '')}" ${i ? '' : 'disabled'} aria-label="Previous day">‹</button><button class="life-pill" data-calday="" ${isToday ? 'disabled' : ''}>Today</button><button class="life-pill" data-calday="${esc(days[i + 1]?.date || '')}" ${days[i + 1] ? '' : 'disabled'} aria-label="Next day">›</button></div></div>
-    <div class="life-cal">${day.events.length ? '' : '<div class="life-empty">Nothing on your calendar.</div>'}${allDay}<div class="tl" style="height:${px(L.to) + 10}px">${hours.join('')}<div class="tl-events">${sleepHTML(sl, px, L.from, L.to, bedMin)}${evs}${marks}</div>${now}</div></div>`;
+  return `<div class="life-cal-head"><div class="life-cal-name" id="life-cal-month">${esc(new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
+    <div class="life-cal-nav"><button class="life-pill" data-calstep="-1" aria-label="Previous day">‹</button><button class="life-pill" data-calstep="0">Today</button><button class="life-pill" data-calstep="1" aria-label="Next day">›</button></div></div>
+    <div class="life-cal"><div class="cal-scroll">${heads}${allDay}<div class="cal-row tl" style="${grid};height:${px(to) + 10}px">${gutter}${cols}</div></div></div>`;
+}
+// After each draw: the strip goes back to the same day (or today); the month and ‹ Today › follow the scroll.
+function placeStrip(root) {
+  const sc = root.querySelector('.cal-scroll'), v = calNav;
+  if (!sc || !v) return;
+  sc.scrollLeft = Math.max(0, Math.min(calPos ?? v.t0, v.dates.length - 1)) * v.colW;
+  calNavState(root, sc);
+}
+function calNavState(root, sc) {
+  const v = calNav; if (!v) return;
+  const pos = sc.scrollLeft / v.colW, day = v.dates[Math.max(0, Math.min(v.dates.length - 1, Math.round(pos)))];
+  calPos = pos;
+  const ad = root.querySelector('.cal-allday');
+  if (ad) { let most = 0; for (let k = Math.max(0, Math.floor(pos)); k <= Math.min(v.dates.length - 1, Math.ceil(pos + 1 - 1.05)); k++) most = Math.max(most, ad.children[k + 1]?.children.length || 0); ad.style.height = `${most * 22 + (most ? 6 : 0)}px`; } // only as tall as the days on screen need
+  const m = root.querySelector('#life-cal-month');
+  if (m && day) m.textContent = new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const [prev, today, next] = root.querySelectorAll('.life-cal-nav button');
+  if (prev) prev.disabled = pos < 0.05;
+  if (next) next.disabled = pos > v.dates.length - 1.05;
+  if (today) today.disabled = Math.abs(pos - v.t0) < 0.05;
+}
+function stepStrip(root, step) {
+  const sc = root.querySelector('.cal-scroll'), v = calNav;
+  if (!sc || !v) return;
+  const target = step === 0 ? v.t0 : Math.round(sc.scrollLeft / v.colW) + step;
+  sc.scrollTo({ left: Math.max(0, Math.min(target, v.dates.length - 1)) * v.colW, behavior: 'smooth' });
 }
 
 // Each app: a heading that opens its page (the per-app notes went 2026-12-01 to make room for the calendar).
@@ -270,7 +292,7 @@ function handleClick(ctx, e) {
   const d = t.dataset;
   if (d.act === 'update') { pickFile(ctx); return; }
   if (d.act === 'send') { send(ctx); return; }
-  if (d.calday != null) { calSel = d.calday; draw(ctx); return; }
+  if (d.calstep != null) { stepStrip(ctx.container, +d.calstep); return; }
   if (d.app) { drawApp(ctx, d.app); return; }
   if (d.tabI != null && openApp) { drawApp(ctx, openApp, +d.tabI); return; }
   if (d.checkKey && openApp) {

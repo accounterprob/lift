@@ -58,3 +58,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-01 21:22 CT, Opus 5.5:** Home calendar: Study's classes on Study blocks from `calendar.study` (today with Copy, later days planned), exam readiness, and sleep marks (striped actual, dashed usual). v98.
 
 **2026-12-01 21:23 CT, Opus 5.5:** Home calendar: a sideways finger swipe on it steps a day (like the Mac's trackpad). v99.
+
+**2026-12-01 21:33 CT, Opus 5.5:** Home calendar: one strip of days that swipes natively (settles on a day; ‹ Today › slide), today tinted, all-day row sized to the day on screen. v100.

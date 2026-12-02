@@ -1575,13 +1575,22 @@ body:has(.calc-fab) .toast {
 /* Calendar on Home (2026-12-01): one day as a timeline of solid color blocks, like a planner (Colin, from a
    screenshot he liked): month, weekday and number (circled today), white text on each calendar's color, 2px gaps,
    overlapping events side by side, a red line at now, the Mac's timed to-dos as pills at their time. */
-.life-cal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 20px 16px 8px; }
+.life-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 20px 16px 8px; }
+/* One strip of every day, swiped sideways (native scroll that settles on a day); the hour gutter is sticky. */
+.life-cal .cal-scroll { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-left: 54px; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.life-cal .cal-scroll::-webkit-scrollbar { display: none; }
+.life-cal .cal-row { display: grid; width: max-content; }
+.life-cal .cal-gut { position: sticky; left: 0; z-index: 4; background: var(--bg); box-shadow: -3px 0 0 var(--bg), 3px 0 0 var(--bg); }
+.cal-dh > div { scroll-snap-align: start; display: flex; align-items: center; gap: 8px; padding: 0 0 8px 8px; }
+.cal-dh span { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-secondary); }
+.cal-dh b { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 9999px; font-size: 20px; font-weight: 500; }
+.cal-dh b.today { color: #fff; background: #1a73e8; }
+.cal-dh em { font-style: normal; font-size: 13px; color: var(--text-secondary); }
+.cal-allday { overflow: hidden; }
+.tl-col.today { background-color: color-mix(in srgb, var(--text) 5%, transparent); }
+.cal-allday > span.cal-gut { padding: 4px 6px 0 0; font-size: 11px; color: var(--text-secondary); text-align: right; }
+.cal-allday > div { display: grid; align-content: start; gap: 2px; padding: 2px 2px 6px; min-width: 0; }
 .life-cal-name { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
-.life-cal-day { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.life-cal-day span { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-secondary); }
-.life-cal-day b { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 9999px; font-size: 20px; font-weight: 500; }
-.life-cal-day b.today { color: #fff; background: #1a73e8; }
-.life-cal-day em { font-style: normal; font-size: 13px; color: var(--text-secondary); }
 .life-cal-nav { display: flex; gap: 6px; flex-shrink: 0; }
 .life-cal-nav .life-pill { min-width: 34px; padding: 0 12px; }
 .life-cal-nav .life-pill:disabled { opacity: 0.35; }
@@ -1596,14 +1605,11 @@ body:has(.calc-fab) .toast {
 .ev-pop a { color: var(--accent); overflow-wrap: anywhere; }
 @keyframes ev-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
 .life-cal .life-empty { padding: 4px 0 10px; border: 0; }
-.tl-allday { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
-.tl-allday > span { flex-shrink: 0; width: 46px; padding-top: 3px; font-size: 11px; color: var(--text-secondary); text-align: right; }
-.tl-allday > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .tl-chip { font-size: 12px; font-weight: 600; padding: 3px 6px; border-radius: 4px; color: var(--ink); background: var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl { position: relative; border-top: 1px solid var(--separator); }
-.tl-hour { position: absolute; left: 54px; right: 0; border-top: 1px solid var(--separator); }
-.tl-hour span { position: absolute; left: -54px; top: -7px; width: 46px; text-align: right; font-size: 11px; color: var(--text-secondary); }
-.tl-events { position: absolute; top: 0; bottom: 0; left: 54px; right: 0; }
+.tl { border-top: 1px solid var(--separator); }
+.tl-gut { height: 100%; }
+.tl-gut > span { position: absolute; left: 0; width: 46px; margin-top: -7px; text-align: right; font-size: 11px; color: var(--text-secondary); }
+.tl-col { position: relative; height: 100%; border-left: 1px solid var(--separator); background-image: repeating-linear-gradient(to bottom, var(--separator) 0 1px, transparent 1px var(--hour)); }
 .tl-ev { position: absolute; display: flex; flex-direction: column; overflow: hidden; padding: 2px 6px; font-size: 12px; line-height: 1.25; color: var(--ink); background: var(--c); border-radius: 4px; }
 .tl-ev b, .tl-ev small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-ev b { font-weight: 600; }
@@ -1624,7 +1630,8 @@ body:has(.calc-fab) .toast {
 .tl-sleep.usual { background: none; }
 .tl-sleep.usual.wake { border-bottom-style: dashed; }
 .tl-sleep.usual.bed { border-top-style: dashed; }
-.tl-sleep.late { border-top: 0; }
+.tl-sleep.wake.thin span { bottom: auto; top: 100%; margin-top: 2px; }
+.tl-sleep.bed.thin span { top: auto; bottom: 100%; margin-bottom: 2px; }
 .tl-sleep span { position: absolute; right: 6px; font-size: 11px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
 .tl-sleep.wake span { bottom: 2px; }
 .tl-sleep.bed span { top: 2px; }
@@ -1639,9 +1646,9 @@ body:has(.calc-fab) .toast {
 .tl-todo small { font-weight: 500; color: var(--text-secondary); }
 .tl-todo.due { border-style: solid; }
 .tl-todo.due i { background: var(--a); }
-.tl-now { position: absolute; left: 50px; right: 0; height: 0; border-top: 2px solid #ea4335; z-index: 2; pointer-events: none; }
+.tl-now { position: absolute; left: -4px; right: 0; height: 0; border-top: 2px solid #ea4335; z-index: 2; pointer-events: none; }
 .tl-now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 9999px; background: #ea4335; }
-.tl-now span { position: absolute; left: -50px; top: -9px; width: 44px; padding-right: 2px; text-align: right; font-size: 11px; font-weight: 700; color: #ea4335; background: var(--bg); } /* covers the hour label it lands on */
+.tl-gut > .tl-now-label { width: 48px; margin-top: -9px; padding-right: 2px; font-weight: 700; color: #ea4335; background: var(--bg); z-index: 2; } /* covers the hour label it lands on */
 .life-facts li { display: flex; gap: 8px; }
 .life-facts li b { display: inline; flex-shrink: 0; }
 .life-facts li span { display: inline; margin: 0; }
