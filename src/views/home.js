@@ -14,9 +14,12 @@ export function renderHomeTab(ctx) {
   const onClick = (e) => handleClick(ctx, e);
   root.addEventListener('click', onClick);
   // The calendar strip scrolls natively (a finger swipe glides and settles on a day): keep the month and ‹ Today › in step.
-  const onScroll = (e) => { if (e.target.classList?.contains('cal-scroll')) calNavState(root, e.target); };
+  // Once the strip settles, fit the day again: the all-day row only grows for the day on screen, so a day with fewer
+  // all-day items leaves room for taller hours (2026-12-02: a gap under the last hour after swiping).
+  let fitT = 0;
+  const onScroll = (e) => { if (e.target.classList?.contains('cal-scroll')) { calNavState(root, e.target); clearTimeout(fitT); fitT = setTimeout(() => { if (ctx.isCurrent()) fitCalendar(ctx); }, 250); } };
   root.addEventListener('scroll', onScroll, true);
-  ctx.onDispose(() => { root.removeEventListener('click', onClick); root.removeEventListener('scroll', onScroll, true); });
+  ctx.onDispose(() => { clearTimeout(fitT); root.removeEventListener('click', onClick); root.removeEventListener('scroll', onScroll, true); });
   draw(ctx);
   return () => ctx.dispose();
 }
