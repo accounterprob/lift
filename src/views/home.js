@@ -13,7 +13,22 @@ export function renderHomeTab(ctx) {
   const root = ctx.container;
   const onClick = (e) => handleClick(ctx, e);
   root.addEventListener('click', onClick);
-  ctx.onDispose(() => root.removeEventListener('click', onClick));
+  // A sideways swipe on the calendar steps a day, like ‹ › (Colin, 2026-12-01: same as the Mac's trackpad).
+  let sx = 0, sy = 0, on = false;
+  const down = (e) => { on = !!e.target.closest('.life-cal'); if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } };
+  const up = (e) => {
+    if (!on || !calNav || !ctx.isCurrent()) return;
+    on = false;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const j = calNav.i + (dx < 0 ? 1 : -1);
+    if (j < 0 || j >= calNav.dates.length) return;
+    calSel = calNav.dates[j]; closeEvent();
+    const y = root.scrollTop; draw(ctx); root.scrollTop = y;
+  };
+  root.addEventListener('touchstart', down, { passive: true });
+  root.addEventListener('touchend', up, { passive: true });
+  ctx.onDispose(() => { root.removeEventListener('click', onClick); root.removeEventListener('touchstart', down); root.removeEventListener('touchend', up); });
   draw(ctx);
   return () => ctx.dispose();
 }
@@ -94,6 +109,7 @@ const shortClock = (hm) => clock12(hm).replace(':00 ', ' ');
 const toMin = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 // Solid color blocks like a planner (Colin, 2026-12-01, from a screenshot he liked); the Mac's timed to-dos as pills.
 let calHours = 0;
+let calNav = null; // { dates, i }: the day drawn, for swiping
 // Sleep (2026-12-01): striped above the wake-up and below bedtime; usual times (no night recorded) a dashed line.
 function sleepHTML(s, px, from, to, bedMin) {
   if (!s) return '';
@@ -114,6 +130,7 @@ function calendarBlock(view) {
   const t0 = days.findIndex((d) => d.date === today);
   const tomorrow = (() => { const x = new Date(`${today}T12:00:00`); x.setDate(x.getDate() + 1); return localDay(x); })();
   let i = calSel ? days.findIndex((d) => d.date === calSel) : t0; if (i < 0) i = t0;
+  calNav = { dates: days.map((x) => x.date), i };
   const day = days[i], date = new Date(`${day.date}T12:00:00`), extra = view.calendar.today?.date === day.date ? view.calendar.today : null;
   const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes(), nowHM = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const L = dayLayout(day.events, view.calendar.range || undefined);

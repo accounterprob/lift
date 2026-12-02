@@ -56,3 +56,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-01 21:12 CT, Opus 5.5:** Home calendar: ‹ steps back into past days (the copy holds the past 2 weeks); `calendarDays` keeps every day, today added if missing. v97.
 
 **2026-12-01 21:22 CT, Opus 5.5:** Home calendar: Study's classes on Study blocks from `calendar.study` (today with Copy, later days planned), exam readiness, and sleep marks (striped actual, dashed usual). v98.
+
+**2026-12-01 21:23 CT, Opus 5.5:** Home calendar: a sideways finger swipe on it steps a day (like the Mac's trackpad). v99.
