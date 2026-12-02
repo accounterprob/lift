@@ -53,7 +53,7 @@ export function parseSnapshot(text) {
 
 // ---------- Calendar (read-only copy of the Mac's Home calendar, 2026-12-01; replaced the Life notes) ----------
 //   calendar: { at, days: [{ date: 'YYYY-MM-DD', events: [{ title, calendar, color: '#RRGGBB', allDay, start: 'HH:MM', end: 'HH:MM', location, notes, url }] }],
-//     range: { from, to } = minutes of the day the timeline shows at least (the Mac's typical wake to bedtime, from sleep),
+//     range: { from, to } = minutes shown on a day with no timed events (the Mac's typical wake to bedtime, from sleep),
 //     today: { date, todos: [{ tag, app, title, at: 'HH:MM', due }] },   the Mac's timed to-dos for that day
 //     study: [{ date, at: 'HH:MM', rows: [{ key, label }] }],   Study's classes in the Study block starting at `at` that day
 //       (key = a To do row with Copy, today only; those rows show there instead of in the list; later days: the plan),
@@ -121,6 +121,16 @@ export function dayLayout(events, base = { from: 7 * 60, to: 22 * 60 }) {
   flush();
   return { allDay: events.filter((e) => e.allDay), timed: out,
     from: Math.min(base.from, ...timed.map((x) => Math.floor(x.s / 60) * 60)), to: Math.max(base.to, ...timed.map((x) => Math.ceil(x.f / 60) * 60)) };
+}
+/** The hours to show for these days (the ones on screen): first start to last end, to the half hour, at least 8 hours;
+ *  no timed events: `fallback` (the Mac's usual waking day), else 7 AM to 10 PM. Same rule as the Mac's viewRange. */
+export function fitHours(days, fallback) {
+  let a = Infinity, b = -Infinity;
+  for (const d of days) for (const e of d?.events || []) if (!e.allDay && e.start && e.end) { a = Math.min(a, mins(e.start)); b = Math.max(b, mins(e.end)); }
+  if (!Number.isFinite(a)) { a = fallback?.from ?? 420; b = fallback?.to ?? 1320; }
+  a = Math.floor(a / 30) * 30; b = Math.min(1440, Math.ceil(b / 30) * 30);
+  if (b - a < 480) { b = Math.min(1440, a + 480); a = Math.max(0, b - 480); }
+  return { from: a, to: b };
 }
 /** To do keys shown inside today's Study block instead of the list (only when that copy is today's). */
 export function placedKeys(cal, today = localDay()) {

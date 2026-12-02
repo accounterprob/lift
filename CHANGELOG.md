@@ -1,5 +1,9 @@
 # Change log
 
+**2026-12-02 13:44 CT, Opus 5.5:** Home calendar (twin of Life's Mac Home): the hours fit the day on screen (first start to last end, at least 8 h; new `fitHours` in `life-home.js`), so its last event reaches the bottom; a swipe that settles on a day with other hours redraws. Colin's phone showed v99 (stale, broken layout); v120 checked at phone size with his real life-phone.json.
+
+**2026-12-02 13:38 CT, Opus 5.5:** Home speed (twin of Life's Mac Home): the calendar strip draws events only for the days near its spot plus the two weeks around today, redrawing when a swipe settles near the edge; the other calendar merges by date lookup. v118, pushed (1c720d5).
+
 Oldest first. One line per change: time, model, what changed.
 
 **2026-10-31 09:55 CT, Opus 5.5:** Started this log. Earlier history is in git.
