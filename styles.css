@@ -1617,7 +1617,7 @@ body:has(.calc-fab) .toast {
 .tl-gut > span { position: absolute; left: 0; width: 46px; margin-top: -7px; text-align: right; font-size: 11px; color: var(--text-secondary); }
 .tl-col { position: relative; height: 100%; border-left: 1px solid var(--separator); background-image: repeating-linear-gradient(to bottom, var(--separator) 0 1px, transparent 1px var(--hour)); }
 .tl-ev { position: absolute; display: flex; flex-direction: column; overflow: hidden; padding: 2px 6px; font-size: 12px; line-height: 1.25; color: var(--ink); background: var(--c); border-radius: 4px; }
-.tl-ev { box-shadow: 0 0 0 1.5px var(--bg); } /* a dark ring keeps back-to-back blocks of one color apart (Colin, 2026-12-02) */
+.tl-ev { z-index: 2; box-shadow: 0 0 0 1.5px var(--bg); } /* a dark ring keeps back-to-back blocks of one color apart (Colin, 2026-12-02) */
 .tl-ev b, .tl-ev small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-ev b { font-weight: 600; }
 .tl-ev small { font-size: 11px; opacity: 0.9; }
@@ -1647,7 +1647,7 @@ body:has(.calc-fab) .toast {
 .tl-study-row em { font-style: normal; color: #5f6368; }
 .tl-copy { flex-shrink: 0; font-size: 10px; font-weight: 700; padding: 1px 8px; border-radius: 9999px; color: #fff; background: #141414; }
 .tl-ev.short { flex-direction: row; align-items: center; gap: 6px; padding-top: 0; padding-bottom: 0; }
-.tl-ev.short { z-index: 1; font-size: 11px; line-height: 12px; } /* fits a 12px block (short window); drawn over the next event, not under it (Colin, 2026-12-02) */
+.tl-ev.short { z-index: 3; font-size: 11px; line-height: 12px; } /* fits a 12px block (short window); drawn over the next event, not under it (Colin, 2026-12-02) */
 .tl-mark { position: absolute; right: 4px; left: 0; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; transform: translateY(-50%); z-index: 3; }
 .tl-todo { --a: var(--app, var(--text)); display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 6px; font-size: 12px; font-weight: 700; background: var(--bg); border: 1.5px dashed var(--a); border-radius: 9999px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-todo i { flex-shrink: 0; width: 11px; height: 11px; border: 1.5px solid var(--a); border-radius: 9999px; }
@@ -1658,7 +1658,7 @@ body:has(.calc-fab) .toast {
 .tl-adtimed span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Now line (Colin, 2026-12-03: easier to see): thicker brighter red with a dark edge so it shows over any block, above
    every event, a bigger dot, and the time in a red pill. */
-.tl-now { position: absolute; left: 0; right: 0; height: 0; border-top: 3px solid #ff3b30; box-shadow: 0 0 0 1px var(--bg), 0 0 6px rgba(255, 59, 48, 0.6); z-index: 4; pointer-events: none; }
+.tl-now { position: absolute; left: 0; right: 0; height: 0; border-top: 3px solid #ff3b30; box-shadow: 0 0 0 1px var(--bg), 0 0 6px rgba(255, 59, 48, 0.6); z-index: 1; pointer-events: none; } /* under the events (z 2), so it never covers their text (Colin, 2026-12-03) */
 .tl-now::before { content: none; } /* no dot: it covered the time pill (Colin, 2026-12-03); the pill marks the line */
 .tl-gut > .tl-now-label { left: auto; right: 0; width: auto; margin-top: -9px; padding: 0 6px; line-height: 17px; border-radius: 9999px; font-weight: 700; color: #fff; background: #ff3b30; box-shadow: 0 0 0 3px var(--bg); z-index: 4; pointer-events: none; } /* covers the hour label it lands on */
 .life-facts li { display: flex; gap: 8px; }
