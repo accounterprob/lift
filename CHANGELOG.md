@@ -100,3 +100,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-03 12:05 CT, Opus 5.5:** Study blocks that overlap another event (half-width) no longer get more class pills than fit: the Mac plans by the block's real width, and the phone shows only the pills that fit its block (the rest stay in To do today).
 
 **2026-12-03 12:07 CT, Opus 5.5:** Calendar now line easier to see: 3px brighter red with a dark edge and glow, drawn above every event, bigger dot, time in a red pill.
+
+**2026-12-03 12:31 CT, Opus 5.5:** Now line: removed the dot, which covered the time pill.
