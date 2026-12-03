@@ -112,3 +112,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-03 12:45 CT, Opus 5.5:** Current-event outline back outside the block (Colin liked the gap); the block sits 2px further right so the gutter no longer cuts off its left side.
 
 **2026-12-03 12:46 CT, Opus 5.5:** Current-event block nudged 6px right (was 2px) so its outline clears the time column fully.
+
+**2026-12-03 12:48 CT, Opus 5.5:** Home audit: the time column's edge no longer covers the first day's left edges (all-day chips, to-dos, events; cover cut from 3px to 1px), the current-event nudge back to 2px, and blocks show only the place name (first line of the location; the full address stays in the details popup).

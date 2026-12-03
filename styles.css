@@ -1580,7 +1580,7 @@ body:has(.calc-fab) .toast {
 .life-cal .cal-scroll { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-left: 54px; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .life-cal .cal-scroll::-webkit-scrollbar { display: none; }
 .life-cal .cal-row { display: grid; width: max-content; }
-.life-cal .cal-gut { position: sticky; left: 0; z-index: 4; background: var(--bg); box-shadow: -3px 0 0 var(--bg), 3px 0 0 var(--bg); }
+.life-cal .cal-gut { position: sticky; left: 0; z-index: 4; background: var(--bg); box-shadow: -3px 0 0 var(--bg), 1px 0 0 var(--bg); } /* 1px on the right, not 3: 3 covered the first day's left edges (Colin, 2026-12-03) */
 .cal-dh > div { scroll-snap-align: start; display: flex; align-items: center; gap: 8px; padding: 0 0 8px 8px; }
 .cal-dh span { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-secondary); }
 .cal-dh b { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 9999px; font-size: 20px; font-weight: 500; }
@@ -1618,7 +1618,7 @@ body:has(.calc-fab) .toast {
 .tl-col { position: relative; height: 100%; border-left: 1px solid var(--separator); background-image: repeating-linear-gradient(to bottom, var(--separator) 0 1px, transparent 1px var(--hour)); }
 .tl-ev { position: absolute; display: flex; flex-direction: column; overflow: hidden; padding: 2px 6px; font-size: 12px; line-height: 1.25; color: var(--ink); background: var(--c); border-radius: 4px; }
 .tl-ev { z-index: 2; box-shadow: 0 0 0 1.5px var(--bg); } /* a dark ring keeps back-to-back blocks of one color apart (Colin, 2026-12-02) */
-.tl-ev.now { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3.5px #ff3b30; } /* the event happening now, since the now line goes under it; its block sits 6px further right so the gutter doesn't cover the ring's left side (Colin, 2026-12-03) */
+.tl-ev.now { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3.5px #ff3b30; } /* the event happening now, since the now line goes under it; its block sits 2px further right so the gutter doesn't cover the ring's left side (Colin, 2026-12-03) */
 .tl-ev b, .tl-ev small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-ev b { font-weight: 600; }
 .tl-ev small { font-size: 11px; opacity: 0.9; }

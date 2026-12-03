@@ -138,6 +138,7 @@ let calEvents = []; // events drawn, by data-ev index, for the details popup
 let studyCut = new Set(); // keys of Study classes that didn't fit their block on this phone (they stay in To do)
 const evRef = (e, date) => calEvents.push({ ...e, date }) - 1;
 function eventHTML(view, x, px, date) {
+  const loc = String(e.location || '').split('\n')[0].trim(); // the place's name; the full address is in the details popup (2026-12-03 audit)
   const e = x.e, h = Math.max(px(x.f) - px(x.s) - 3, Math.min(15, Math.max(px(x.f) - px(x.s) - 1, 12)));
   const mine = e.title === 'Study' && !e.other ? (view.calendar.study || []).find((s) => s.date === date && s.at === e.start) : null;
   const size = mine ? '' : h < 30 ? 'short' : h < 50 ? 'mid' : '';
@@ -153,13 +154,13 @@ function eventHTML(view, x, px, date) {
   const classes = mine ? `<div class="tl-study"><span class="tl-study-head"><b>${esc(e.title)}</b><small>${esc(shortClock(e.start))}</small></span>${mine.rows.slice(0, fit).map((s) => { const k = s.key ? view.todo.findIndex((r) => r.key === s.key && r.copy) : -1;
     const [name, ...pts] = s.label.split(' · ');
     return `<div class="tl-study-row${s.key ? '' : ' planned'}"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · ').replace(/ left today$/, ' left'))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : ''}</div>`; }).join('')}</div>` : '';
-  const body = classes || (size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), e.location, ready].filter(Boolean).join(' · '))}</small>`
-    : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location, ready].filter(Boolean).join(' · '))}</small>`
+  const body = classes || (size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), loc, ready].filter(Boolean).join(' · '))}</small>`
+    : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, loc, ready].filter(Boolean).join(' · '))}</small>`
     // Too short for title, time, room and readiness on four lines (about 64px): time and room share a line, so
     // "% ready" never gets cut off (Colin, 2026-12-03).
-    : ready && e.location && h < 64 ? `<b>${esc(e.title)}</b><small>${esc(`${time} · ${e.location}`)}</small><small class="tl-ready">${esc(ready)}</small>`
-    : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}${ready ? `<small class="tl-ready">${esc(ready)}</small>` : ''}`);
-  return `<div class="tl-ev${size ? ` ${size}` : ''}${isNow ? ' now' : ''}" data-ev="${evRef(e, date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols} + ${isNow ? 8 : 2}px);width:calc(100% / ${x.cols} - ${isNow ? 10 : 4}px)">${body}</div>`;
+    : ready && loc && h < 64 ? `<b>${esc(e.title)}</b><small>${esc(`${time} · ${loc}`)}</small><small class="tl-ready">${esc(ready)}</small>`
+    : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${loc ? `<small>${esc(loc)}</small>` : ''}${ready ? `<small class="tl-ready">${esc(ready)}</small>` : ''}`);
+  return `<div class="tl-ev${size ? ` ${size}` : ''}${isNow ? ' now' : ''}" data-ev="${evRef(e, date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols} + ${isNow ? 4 : 2}px);width:calc(100% / ${x.cols} - ${isNow ? 6 : 4}px)">${body}</div>`;
 }
 // One more person's calendar (2026-12-02): off until Home's pill (named by the Mac) turns it on; remembered on this phone.
 const OTHER_KEY = 'lifehome.otherCal';

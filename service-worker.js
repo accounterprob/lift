@@ -1,7 +1,7 @@
 // TEMPLATE — do not edit service-worker.js directly; edit this file and run
 // `npm run build`, which stamps the content-hash cache version and the
 // precache list into the two declarations below and writes service-worker.js.
-const CACHE_VERSION = 'lift-c82a8aa762fc';
+const CACHE_VERSION = 'lift-563b06158333';
 const ASSETS = [
   "./",
   "./index.html",
