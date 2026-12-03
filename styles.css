@@ -1618,7 +1618,7 @@ body:has(.calc-fab) .toast {
 .tl-col { position: relative; height: 100%; border-left: 1px solid var(--separator); background-image: repeating-linear-gradient(to bottom, var(--separator) 0 1px, transparent 1px var(--hour)); }
 .tl-ev { position: absolute; display: flex; flex-direction: column; overflow: hidden; padding: 2px 6px; font-size: 12px; line-height: 1.25; color: var(--ink); background: var(--c); border-radius: 4px; }
 .tl-ev { z-index: 2; box-shadow: 0 0 0 1.5px var(--bg); } /* a dark ring keeps back-to-back blocks of one color apart (Colin, 2026-12-02) */
-.tl-ev.now { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3.5px #ff3b30; } /* the event happening now, since the now line goes under it; its block sits 2px further right so the gutter doesn't cover the ring's left side (Colin, 2026-12-03) */
+.tl-ev.now { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3.5px #ff3b30; } /* the event happening now, since the now line goes under it; its block sits 6px further right so the gutter doesn't cover the ring's left side (Colin, 2026-12-03) */
 .tl-ev b, .tl-ev small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-ev b { font-weight: 600; }
 .tl-ev small { font-size: 11px; opacity: 0.9; }

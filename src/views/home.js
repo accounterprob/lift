@@ -159,7 +159,7 @@ function eventHTML(view, x, px, date) {
     // "% ready" never gets cut off (Colin, 2026-12-03).
     : ready && e.location && h < 64 ? `<b>${esc(e.title)}</b><small>${esc(`${time} · ${e.location}`)}</small><small class="tl-ready">${esc(ready)}</small>`
     : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}${ready ? `<small class="tl-ready">${esc(ready)}</small>` : ''}`);
-  return `<div class="tl-ev${size ? ` ${size}` : ''}${isNow ? ' now' : ''}" data-ev="${evRef(e, date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols} + ${isNow ? 4 : 2}px);width:calc(100% / ${x.cols} - ${isNow ? 6 : 4}px)">${body}</div>`;
+  return `<div class="tl-ev${size ? ` ${size}` : ''}${isNow ? ' now' : ''}" data-ev="${evRef(e, date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols} + ${isNow ? 8 : 2}px);width:calc(100% / ${x.cols} - ${isNow ? 10 : 4}px)">${body}</div>`;
 }
 // One more person's calendar (2026-12-02): off until Home's pill (named by the Mac) turns it on; remembered on this phone.
 const OTHER_KEY = 'lifehome.otherCal';
