@@ -146,6 +146,9 @@ function eventHTML(view, x, px, date) {
     return `<div class="tl-study-row${s.key ? '' : ' planned'}"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · ').replace(/ left today$/, ' left'))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : ''}</div>`; }).join('')}</div>` : '';
   const body = classes || (size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), e.location, ready].filter(Boolean).join(' · '))}</small>`
     : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, e.location, ready].filter(Boolean).join(' · '))}</small>`
+    // Too short for title, time, room and readiness on four lines (about 64px): time and room share a line, so
+    // "% ready" never gets cut off (Colin, 2026-12-03).
+    : ready && e.location && h < 64 ? `<b>${esc(e.title)}</b><small>${esc(`${time} · ${e.location}`)}</small><small class="tl-ready">${esc(ready)}</small>`
     : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}${ready ? `<small class="tl-ready">${esc(ready)}</small>` : ''}`);
   return `<div class="tl-ev${size ? ` ${size}` : ''}" data-ev="${evRef(e, date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols} + 2px);width:calc(100% / ${x.cols} - 4px)">${body}</div>`;
 }
