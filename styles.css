@@ -1670,10 +1670,10 @@ body:has(.calc-fab) .toast {
 .life-notes, .life-app { --app: var(--text); }
 /* Brand colors, as on the Mac (2026-12-02): Samford blue, Fidelity green, Apple Health pink, KPMG blue. */
 [data-app="study"] { --app: #376693; } [data-app="money"] { --app: #368727; }
-[data-app="health"] { --app: #ff2d55; } [data-app="library"] { --app: #b8860b; } [data-app="career"] { --app: #1e49e2; }
+[data-app="health"] { --app: #af52de; } [data-app="library"] { --app: #a2845e; } [data-app="career"] { --app: #1e49e2; }
 @media (prefers-color-scheme: dark) {
   [data-app="study"] { --app: #376693; } [data-app="money"] { --app: #368727; }
-  [data-app="health"] { --app: #ff2d55; } [data-app="library"] { --app: #ffd166; } [data-app="career"] { --app: #1e49e2; }
+  [data-app="health"] { --app: #af52de; } [data-app="library"] { --app: #ac8e68; } [data-app="career"] { --app: #1e49e2; }
 }
 .life-open { display: flex; align-items: center; gap: 4px; padding: 0; background: none; color: var(--app); text-align: left; }
 .life-open svg { width: 16px; height: 16px; }
