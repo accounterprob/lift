@@ -56,11 +56,12 @@ function draw(ctx, depth = 0) {
       <button class="btn-primary life-start-btn" data-act="update">Update</button></div>${picker}`;
     return;
   }
+  const cal = calendarBlock(view, ctx.container.clientWidth - 32); // first: it says which Study classes didn't fit (To do shows them)
   ctx.container.innerHTML = `<div class="life-home">
     <div class="life-status${isStale(view.at) ? ' stale' : ''}"><span>Updated ${esc(relTime(view.at))}</span><button class="life-pill" data-act="update">Update</button></div>
     ${todoBlock(view)}
     ${sendBlock(ops)}
-    ${calendarBlock(view, ctx.container.clientWidth - 32)}
+    ${cal}
     <div class="section">Apps</div>
     <div class="life-notes-list">${['study', 'money', 'health', 'career', 'library'].map((k) => headBlock(view, k)).join('')}</div>
   </div>${picker}`;
@@ -75,6 +76,7 @@ function todoBlock(view) {
 }
 function todoRows(view) {
   const placed = placedKeys(view.calendar); // Study's classes shown in today's Study block
+  studyCut.forEach((k) => placed.delete(k)); // ...except ones the phone's narrower block couldn't fit
   if (view.calendar?.today?.date === localDay()) (view.calendar.today.allday || []).forEach((k) => placed.add(k)); // no-time to-dos: today's all-day row
   if (!view.todo.some((r) => !placed.has(r.key))) return '';
   return view.todo.map((r, i) => {
@@ -133,6 +135,7 @@ function sleepHTML(s, px, from, to) {
   return out;
 }
 let calEvents = []; // events drawn, by data-ev index, for the details popup
+let studyCut = new Set(); // keys of Study classes that didn't fit their block on this phone (they stay in To do)
 const evRef = (e, date) => calEvents.push({ ...e, date }) - 1;
 function eventHTML(view, x, px, date) {
   const e = x.e, h = Math.max(px(x.f) - px(x.s) - 3, Math.min(15, Math.max(px(x.f) - px(x.s) - 1, 12)));
@@ -141,7 +144,12 @@ function eventHTML(view, x, px, date) {
   const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
   const exam = !e.other && /\b(EXAM|FINAL)\b/i.test(e.title) && (view.calendar.exams || []).find((y) => y.date === date && e.title.includes(y.cls)), ready = exam ? `${exam.ready}% ready` : '';
   // Study's classes as white pills after "Study  time" (today: points left + Copy; later days: the plan, dashed circle).
-  const classes = mine ? `<div class="tl-study"><span class="tl-study-head"><b>${esc(e.title)}</b><small>${esc(shortClock(e.start))}</small></span>${mine.rows.map((s) => { const k = s.key ? view.todo.findIndex((r) => r.key === s.key && r.copy) : -1;
+  // The Mac plans the classes for its own width; this block may be narrower (another event beside it, or the phone's
+  // column), so show only the pills that fit: "Study  time" ~110px then pills of 130px+, rows of 21px (Colin, 2026-12-03).
+  const w = (calNav?.colW || 300) / x.cols - 16, lines = Math.floor((h - 1) / 21);
+  const fit = lines < 1 ? 0 : Math.max(0, Math.floor((w - 110) / 133)) + (lines - 1) * Math.max(1, Math.floor((w + 3) / 133));
+  if (mine) mine.rows.slice(fit).forEach((s) => s.key && studyCut.add(s.key));
+  const classes = mine ? `<div class="tl-study"><span class="tl-study-head"><b>${esc(e.title)}</b><small>${esc(shortClock(e.start))}</small></span>${mine.rows.slice(0, fit).map((s) => { const k = s.key ? view.todo.findIndex((r) => r.key === s.key && r.copy) : -1;
     const [name, ...pts] = s.label.split(' · ');
     return `<div class="tl-study-row${s.key ? '' : ' planned'}"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · ').replace(/ left today$/, ' left'))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : ''}</div>`; }).join('')}</div>` : '';
   const body = classes || (size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), e.location, ready].filter(Boolean).join(' · '))}</small>`
@@ -156,7 +164,7 @@ function eventHTML(view, x, px, date) {
 const OTHER_KEY = 'lifehome.otherCal';
 const otherOn = () => localStorage.getItem(OTHER_KEY) === '1';
 function calendarBlock(view, W) {
-  calEvents = [];
+  calEvents = []; studyCut = new Set();
   const today = localDay(), other = view.calendar.other, on = !!other && otherOn(), days = calendarDays(view.calendar, today, on);
   if (!days) return '<div class="section">Today</div><div class="life-empty">Your calendar shows here once Life on your Mac sends it. Tap Update.</div>';
   const t0 = days.findIndex((d) => d.date === today), colW = Math.max(200, Math.floor(W - 54));

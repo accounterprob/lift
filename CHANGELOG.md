@@ -96,3 +96,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-02 20:13 CT, Opus 5.5:** Health tab purple, Library tab brown in styles.css (Life color change). Built, tested, pushed.
 
 **2026-12-03 12:01 CT, Opus 5.5:** Calendar exam blocks: when a block is too short for four lines (under ~64px), time and room share one line so "% ready" is no longer cut off. Same change on Mac (Life/app/home.js) and phone (Lift src/views/home.js).
+
+**2026-12-03 12:05 CT, Opus 5.5:** Study blocks that overlap another event (half-width) no longer get more class pills than fit: the Mac plans by the block's real width, and the phone shows only the pills that fit its block (the rest stay in To do today).
