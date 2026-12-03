@@ -106,3 +106,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-03 12:41 CT, Opus 5.5:** Now line drawn under the events instead of over them, so it no longer covers their text; the red time pill still marks it.
 
 **2026-12-03 12:42 CT, Opus 5.5:** The calendar event happening now gets a thin red outline (the now line sits under events).
+
+**2026-12-03 12:43 CT, Opus 5.5:** Current-event outline drawn inside the block, so the column edge no longer cuts off its left side.
