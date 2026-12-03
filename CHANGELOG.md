@@ -108,3 +108,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-03 12:42 CT, Opus 5.5:** The calendar event happening now gets a thin red outline (the now line sits under events).
 
 **2026-12-03 12:43 CT, Opus 5.5:** Current-event outline drawn inside the block, so the column edge no longer cuts off its left side.
+
+**2026-12-03 12:45 CT, Opus 5.5:** Current-event outline back outside the block (Colin liked the gap); the block sits 2px further right so the gutter no longer cuts off its left side.
