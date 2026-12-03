@@ -92,3 +92,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-02 15:53 CT, Opus 5.5:** App pages: a row can carry `tab` (a tab label); tapping it opens that tab, and its items always show. Used by Career's Paths rows. Test in tests/life-home.test.mjs.
 
 **2026-12-02 16:24 CT, GPT-6 Codex:** Library page uses apps.library, with a fallback for older phone files and saved snapshots. Old saved check operations still apply. Rebuilt locally; no commit or push.
+
+**2026-12-02 20:13 CT, Opus 5.5:** Health tab purple, Library tab brown in styles.css (Life color change). Built, tested, pushed.
