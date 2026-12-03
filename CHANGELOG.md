@@ -104,3 +104,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-03 12:31 CT, Opus 5.5:** Now line: removed the dot, which covered the time pill.
 
 **2026-12-03 12:41 CT, Opus 5.5:** Now line drawn under the events instead of over them, so it no longer covers their text; the red time pill still marks it.
+
+**2026-12-03 12:42 CT, Opus 5.5:** The calendar event happening now gets a thin red outline (the now line sits under events).

@@ -142,6 +142,7 @@ function eventHTML(view, x, px, date) {
   const mine = e.title === 'Study' && !e.other ? (view.calendar.study || []).find((s) => s.date === date && s.at === e.start) : null;
   const size = mine ? '' : h < 30 ? 'short' : h < 50 ? 'mid' : '';
   const time = `${shortClock(e.start)} – ${shortClock(e.end)}`, bg = e.color || '#8E8E93';
+  const d0 = new Date(), nowM = d0.getHours() * 60 + d0.getMinutes(), isNow = date === localDay() && x.s <= nowM && nowM < x.f; // happening now: red outline (Colin, 2026-12-03)
   const exam = !e.other && /\b(EXAM|FINAL)\b/i.test(e.title) && (view.calendar.exams || []).find((y) => y.date === date && e.title.includes(y.cls)), ready = exam ? `${exam.ready}% ready` : '';
   // Study's classes as white pills after "Study  time" (today: points left + Copy; later days: the plan, dashed circle).
   // The Mac plans the classes for its own width; this block may be narrower (another event beside it, or the phone's
@@ -158,7 +159,7 @@ function eventHTML(view, x, px, date) {
     // "% ready" never gets cut off (Colin, 2026-12-03).
     : ready && e.location && h < 64 ? `<b>${esc(e.title)}</b><small>${esc(`${time} · ${e.location}`)}</small><small class="tl-ready">${esc(ready)}</small>`
     : `<b>${esc(e.title)}</b><small>${esc(time)}</small>${e.location ? `<small>${esc(e.location)}</small>` : ''}${ready ? `<small class="tl-ready">${esc(ready)}</small>` : ''}`);
-  return `<div class="tl-ev${size ? ` ${size}` : ''}" data-ev="${evRef(e, date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols} + 2px);width:calc(100% / ${x.cols} - 4px)">${body}</div>`;
+  return `<div class="tl-ev${size ? ` ${size}` : ''}${isNow ? ' now' : ''}" data-ev="${evRef(e, date)}" style="--c:${bg};--ink:${ink(bg)};top:${px(x.s)}px;height:${h}px;left:calc(${x.col} * 100% / ${x.cols} + 2px);width:calc(100% / ${x.cols} - 4px)">${body}</div>`;
 }
 // One more person's calendar (2026-12-02): off until Home's pill (named by the Mac) turns it on; remembered on this phone.
 const OTHER_KEY = 'lifehome.otherCal';
