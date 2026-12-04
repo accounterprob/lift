@@ -238,11 +238,10 @@ button {
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--separator);
-  /* Each .tab is self-sized. We add the home indicator safe area below that,
-     plus extra px so the icons sit clear of the screen bottom — iOS
-     standalone slightly overshoots the app height, so without this the icons
-     get clipped now that there are no labels below them. */
-  padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
+  /* Each .tab is self-sized (icons centered in --tab-height); only the home
+     indicator safe area goes below, like a native iOS tab bar. Was +16px
+     until 2026-12-04; raise it again if the icons ever clip on the iPhone. */
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .tab {
@@ -264,21 +263,6 @@ button {
   height: 26px;
 }
 
-/* Build version, tucked into the tab bar's bottom padding below the icons. */
-.app-version {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(env(safe-area-inset-bottom) + 2px);
-  text-align: center;
-  font-size: 10px;
-  line-height: 12px;
-  color: var(--text-secondary);
-  opacity: 0.7;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
 /* ---------- View content ---------- */
 .view-content {
   flex: 1;
@@ -287,9 +271,9 @@ button {
   -webkit-overflow-scrolling: touch;
   /* Content scrolls under the translucent nav and tab bars. */
   padding-top: calc(var(--nav-height) + var(--top-inset));
-  padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 16px + 16px);
+  padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 16px);
   scroll-padding-top: calc(var(--nav-height) + var(--top-inset) + 8px);
-  scroll-padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 32px);
+  scroll-padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 16px);
 }
 
 /* ---------- Section / list ----------
@@ -571,7 +555,7 @@ button.exercise-section-header.pressed,
 .calc-fab {
   position: fixed;
   right: 16px;
-  bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 16px + 14px);
+  bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 14px);
   width: 56px;
   height: 56px;
   border-radius: 50%;
@@ -1494,7 +1478,7 @@ input.chart-range::-moz-range-thumb {
 /* ---------- Toast ---------- */
 .toast {
   position: fixed;
-  bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 32px);
+  bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 16px);
   /* Inset both edges and auto-margin instead of left:50% — a half-width
      containing block used to squeeze multi-line toasts into a tall column. */
   left: 16px;

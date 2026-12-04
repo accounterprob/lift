@@ -81,7 +81,8 @@ Edit `src/`, `styles.css`, `index.html` and `service-worker.template.js`;
 never the generated `dist/`, `service-worker.js` or `version.json`. To ship:
 build, commit the source together with the generated files, `git push origin
 main`. The installed app checks for a new version on every launch and reloads
-itself once it arrives; the build number shows under the tab bar.
+itself once it arrives. The build number is not shown; it's in `version.json` and
+on the page as `<html data-app-version>`.
 
 ## Files
 
