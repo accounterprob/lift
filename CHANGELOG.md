@@ -116,3 +116,5 @@ Oldest first. One line per change: time, model, what changed.
 **2026-12-03 12:48 CT, Opus 5.5:** Home audit: the time column's edge no longer covers the first day's left edges (all-day chips, to-dos, events; cover cut from 3px to 1px), the current-event nudge back to 2px, and blocks show only the place name (first line of the location; the full address stays in the details popup).
 
 **2026-12-04 16:16 CT, Opus 5.5:** v137: removed the build number under the tab bar (still in `version.json` and `<html data-app-version>`) and dropped the tab bar's extra 16px bottom padding so it sits lower, like a native iOS tab bar; content, the calculator button, and toasts moved down to match. If the icons ever clip on the iPhone, add a few px back in `.tab-bar` padding-bottom.
+
+**2026-12-04 16:18 CT, Opus 5.5:** v138: top bar 8px shorter (`--nav-height` 53 to 45), trimmed from its bottom edge only, so content starts higher while the title and buttons stay exactly where they were, clear of the iOS 26 top blur. Moving the title itself higher would put it back in that blur (the 28px `--top-inset` fix from 2026-10-19).

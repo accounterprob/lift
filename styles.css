@@ -30,7 +30,7 @@
   --card-2: var(--field);
   --fill-1: var(--border-strong);
   --fill-2: var(--field);
-  --nav-height: 53px;
+  --nav-height: 45px; /* was 53 until 2026-12-04; .nav-title's margin keeps the title where it was */
   /* Where the nav bar's content starts: below the status bar, plus (in the
      installed iPhone app, below) clearance from iOS 26's edge blur. */
   --top-inset: env(safe-area-inset-top);
@@ -188,7 +188,9 @@ button {
   font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.01em;
-  margin: 0;
+  /* Bar trimmed 8px from the bottom; this keeps the title exactly where it
+     sat in the 53px bar, clear of the iOS 26 top blur (see --top-inset). */
+  margin: 8px 0 0;
   text-align: center;
   flex: 1;
   pointer-events: none;
