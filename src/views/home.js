@@ -201,10 +201,10 @@ function calendarBlock(view, W) {
     const y = blockOf(m);
     if (!y || allTimed.filter((n) => blockOf(n) === y).length > fits(y)) return true;
     const due = m.due || m.at <= nowHM0;
-    inBlock.set(y.e.start, (inBlock.get(y.e.start) || '') + `<div class="tl-study-row tl-block-todo${due ? ' due' : ' planned'}" data-app="${esc(m.app)}"><i></i><span><b>${esc(cardTitle(m.title))}</b> <em>${esc(shortClock(m.at))}</em></span>${copyBtn(m)}</div>`);
+    inBlock.set(y.e.start, (inBlock.get(y.e.start) || '') + `<div class="tl-study-row tl-block-todo${due ? ' due' : ' planned'}" data-app="${esc(m.app)}"><i></i><span><b>${esc(cardTitle(m.title))}</b></span>${copyBtn(m)}</div>`);
     return false;
   });
-  const adTimed = adTimedList.map((m) => `<span class="tl-todo tl-adtimed${m.due || m.at <= nowHM0 ? ' due' : ''}" data-app="${esc(m.app)}"><i></i><span>${esc(m.title)}</span><small>${esc(shortClock(m.at))}</small>${copyBtn(m)}</span>`);
+  const adTimed = adTimedList.map((m) => `<span class="tl-todo tl-adtimed${m.due || m.at <= nowHM0 ? ' due' : ''}" data-app="${esc(m.app)}"><i></i><span>${esc(m.title)}</span>${m.block ? '' : `<small>${esc(shortClock(m.at))}</small>`}${copyBtn(m)}</span>`);
   // At most 4 lines (one finals day has 22 Canvas items), or what today needs: its to-dos always show (same as the Mac).
   // One line for every day (2026-12-04, same as the Mac: a tall fixed row wasted space on days with none, and sizing it
   // per day refit the hours after every swipe): items side by side, today's to-dos first; the rest behind "+N more",
