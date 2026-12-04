@@ -145,7 +145,7 @@ function eventHTML(view, x, px, date, cards = '') {
   if (mine) mine.rows.slice(fit).forEach((s) => s.key && studyCut.add(s.key));
   const classes = mine || cards ? `<div class="tl-study"><span class="tl-study-head"><b>${esc(e.title)}</b><small>${esc(shortClock(e.start))}</small></span>${(mine ? mine.rows.slice(0, fit) : []).map((s) => { const k = s.key ? view.todo.findIndex((r) => r.key === s.key && r.copy) : -1;
     const [name, ...pts] = s.label.split(' · ');
-    return `<div class="tl-study-row${s.key ? '' : ' planned'}"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · ').replace(/ left today$/, ' left'))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : ''}</div>`; }).join('')}${cards}</div>` : '';
+    return `<div class="tl-study-row${s.key ? '' : ' planned'}"><i></i><span><b>${esc(name)}</b>${pts.length ? ` <em>${esc(pts.join(' · ').replace(/ left today$/, ' left'))}</em>` : ''}</span>${k >= 0 ? `<button class="tl-copy" data-copy="${k}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : s.copy && view.calendar.copies?.[s.copy] ? `<button class="tl-copy" data-copytext="${esc(s.copy)}" aria-label="Copy for Claude: ${esc(name)}">Copy</button>` : ''}</div>`; }).join('')}${cards}</div>` : '';
   const body = classes || (size === 'short' ? `<b>${esc(e.title)}</b> <small>${esc([shortClock(e.start), loc, ready].filter(Boolean).join(' · '))}</small>`
     : size === 'mid' ? `<b>${esc(e.title)}</b><small>${esc([time, loc, ready].filter(Boolean).join(' · '))}</small>`
     // Too short for title, time, room and readiness on four lines (about 64px): time and room share a line, so
@@ -188,16 +188,23 @@ function calendarBlock(view, W) {
   const extraToday = view.calendar.today?.date === today ? view.calendar.today : null, nowHM0 = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
   // A timed to-do with a block (Health's meals: Dinner) sits in today's block of that name as a card when it has room
   // (one line beside the title, or two lines), else in the all-day row (2026-12-04, same as the Mac).
-  const inBlock = new Map(), adTimedList = (extraToday ? extraToday.todos : []).filter((m) => {
-    const y = m.block && t0 >= 0 && L(t0).timed.find((z) => z.e.title === m.block && !z.e.other);
-    if (!y) return true;
-    const hh = px(Math.min(y.f, to)) - px(Math.max(y.s, from)) - 3, ww = colW / y.cols;
-    if (!(hh >= 40 || (hh >= 20 && ww >= 260))) return true;
+  // A block's cards go in together or not at all (meals and spending side by side), cards 120px+, the first row after
+  // the block's title (~100px); in a block the title drops "Log (today's)". Copy before it's due too (2026-12-04, as the Mac).
+  const copyBtn = (m) => (m.copy && view.calendar.copies?.[m.copy] ? `<button class="tl-copy" data-copytext="${esc(m.copy)}" aria-label="Copy for Claude: ${esc(m.title)}">Copy</button>` : '');
+  const cardTitle = (s) => s.replace(/^Log (today's )?/i, '').replace(/^./, (c) => c.toUpperCase());
+  const allTimed = extraToday ? extraToday.todos : [], blockOf = (m) => m.block && t0 >= 0 && L(t0).timed.find((z) => z.e.title === m.block && !z.e.other);
+  const fits = (y) => {
+    const hh = px(Math.min(y.f, to)) - px(Math.max(y.s, from)) - 3, ww = colW / y.cols, rows = Math.floor((hh + 3) / 21);
+    return rows < 1 ? 0 : Math.floor((ww - 100) / 123) + (rows - 1) * Math.floor((ww - 8) / 123);
+  };
+  const inBlock = new Map(), adTimedList = allTimed.filter((m) => {
+    const y = blockOf(m);
+    if (!y || allTimed.filter((n) => blockOf(n) === y).length > fits(y)) return true;
     const due = m.due || m.at <= nowHM0;
-    inBlock.set(y.e.start, (inBlock.get(y.e.start) || '') + `<div class="tl-study-row tl-block-todo${due ? ' due' : ' planned'}" data-app="${esc(m.app)}"><i></i><span><b>${esc(m.title)}</b> <em>${esc(shortClock(m.at))}</em></span></div>`);
+    inBlock.set(y.e.start, (inBlock.get(y.e.start) || '') + `<div class="tl-study-row tl-block-todo${due ? ' due' : ' planned'}" data-app="${esc(m.app)}"><i></i><span><b>${esc(cardTitle(m.title))}</b> <em>${esc(shortClock(m.at))}</em></span>${copyBtn(m)}</div>`);
     return false;
   });
-  const adTimed = adTimedList.map((m) => `<span class="tl-todo tl-adtimed${m.due || m.at <= nowHM0 ? ' due' : ''}" data-app="${esc(m.app)}"><i></i><span>${esc(m.title)}</span><small>${esc(shortClock(m.at))}</small></span>`);
+  const adTimed = adTimedList.map((m) => `<span class="tl-todo tl-adtimed${m.due || m.at <= nowHM0 ? ' due' : ''}" data-app="${esc(m.app)}"><i></i><span>${esc(m.title)}</span><small>${esc(shortClock(m.at))}</small>${copyBtn(m)}</span>`);
   // At most 4 lines (one finals day has 22 Canvas items), or what today needs: its to-dos always show (same as the Mac).
   // One line for every day (2026-12-04, same as the Mac: a tall fixed row wasted space on days with none, and sizing it
   // per day refit the hours after every swipe): items side by side, today's to-dos first; the rest behind "+N more",
@@ -206,10 +213,15 @@ function calendarBlock(view, W) {
   calAd = new Map();
   const adCells = days.map((x, k) => {
     if (!drawn(k)) return '<div></div>';
-    const items = [...(k === t0 ? [...adTodo, ...adTimed] : []), ...L(k).allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, x.date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; })];
-    if (items.length <= per) return `<div>${items.join('')}</div>`;
-    calAd.set(x.date, items.join(''));
-    return `<div>${items.slice(0, per).join('')}<button class="tl-more" data-admore="${x.date}">+${items.length - per} more</button></div>`;
+    // Today's to-dos: in the narrow phone column a short pill ("○ Spending"); a tap opens the list, with each one's
+    // full title, time and Copy (2026-12-04: the day splits evenly, which left a to-do with Copy no room for its name).
+    const todosHere = k === t0 ? [...adTodo, ...adTimed] : [], chips = L(k).allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, x.date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; });
+    const short = todosHere.map((h) => h.replace(/^<(div|span) class="([^"]*)"([^>]*)>/, `<button class="$2 tl-adshort"$3 data-admore="${x.date}">`).replace(/<\/(div|span)>$/, '</button>')
+      .replace(/<small>.*?<\/small>|<button class="tl-copy".*?<\/button>/g, '').replace(/<span>Log (today(?:'|&#39;|&#039;)s )?(.)/i, (_, _t, c) => `<span>${c.toUpperCase()}`));
+    const items = [...todosHere, ...chips], row = [...short, ...chips];
+    if (todosHere.length || items.length > per) calAd.set(x.date, items.join(''));
+    if (items.length <= per) return `<div>${row.join('')}</div>`;
+    return `<div>${row.slice(0, per).join('')}<button class="tl-more" data-admore="${x.date}">+${items.length - per} more</button></div>`;
   }).join('');
   const allDay = `<div class="cal-row cal-allday" style="${grid}"><span class="cal-gut">all-day</span>${adCells}</div>`;
   // The all-day row keeps that height while swiping (2026-12-04, same as the Mac: resizing it per day refit the hours
@@ -395,6 +407,7 @@ function handleClick(ctx, e) {
   if (d.expand != null) { const open = t.parentElement.classList.toggle('open'); t.setAttribute('aria-expanded', String(open)); return; }
   if (!view) return;
   if (d.copy != null) { copy(t, view.todo[+d.copy]?.copy); return; }
+  if (d.copytext != null) { copy(t, view.calendar?.copies?.[d.copytext]); return; }
   if (d.none != null) { const r = view.todo[+d.none]; if (r) addOp({ op: 'nospend', days: r.days }); }
   else if (d.hide != null) { const r = view.todo[+d.hide]; if (r) addOp({ op: 'hide', keys: r.hide.length ? r.hide : [r.key], day: localDay() }); }
   else return;

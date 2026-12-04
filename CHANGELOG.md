@@ -1,5 +1,7 @@
 # Change log
 
+**2026-12-04 17:50 CT, Opus 5.5:** Home calendar (twin of the Mac): all-day items split the day evenly; today's to-dos there are short pills ("Spending", "Meals") that open the day's list with full titles and Copy. A block's cards go in together or not at all; cards drop "Log (today's)". Copy before it's due and on later days' classes, from the copy's new `calendar.copies` (`data-copytext`).
+
 **2026-12-04 17:40 CT, Opus 5.5:** Home calendar (twin of the Mac): 3 all-day items before "+N more"; a timed to-do with `block` (Health's meals: Dinner) shows as a card inside today's block of that name when it fits, else in the all-day line. `life-home.js` keeps `today.todos[].block`. v143.
 
 **2026-12-04 17:33 CT, Opus 5.5:** Home calendar (twin of the Mac): the all-day row is one line for every day, items side by side with today's to-dos first; "+N more" opens the day's whole list over the calendar. v142.

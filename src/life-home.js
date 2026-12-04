@@ -63,6 +63,8 @@ export function parseSnapshot(text) {
 //       (block: the event title it's drawn in when there's room, e.g. Health's meals in Dinner; 2026-12-04)
 //     study: [{ date, at: 'HH:MM', rows: [{ key, label }] }],   Study's classes in the Study block starting at `at` that day
 //       (key = a To do row with Copy, today only; those rows show there instead of in the list; later days: the plan),
+//     (copy on a to-do or a later day's row: its key in `copies`, so Copy works before it's due; 2026-12-04)
+//     copies: { key: prompt text },   the calendar's Copy texts: today's timed to-dos ('health|meals:...'), each class ('study:<id>')
 //     exams: [{ date, cls, ready }],   readiness % for that class's EXAM/FINAL block that day,
 //     sleep: [{ date, wake, bed, wakeUsual, bedUsual }],   wake-up and bedtime (usual = no night recorded: dashed)
 //     other: { label, color, days: [{ date, events }], range: { from, to } } }   one more person's calendar (same event
@@ -90,10 +92,11 @@ export function calendarOf(c) {
     today: c.today && DAY.test(c.today.date) ? {
       date: c.today.date,
       allday: arr(c.today.allday).map(String),
-      todos: arr(c.today.todos).filter((t) => t && str(t.title) && HM.test(t.at)).map((t) => ({ tag: str(t.tag), app: str(t.app), title: t.title, at: t.at, due: !!t.due, ...(str(t.block) ? { block: str(t.block) } : {}) })),
+      todos: arr(c.today.todos).filter((t) => t && str(t.title) && HM.test(t.at)).map((t) => ({ tag: str(t.tag), app: str(t.app), title: t.title, at: t.at, due: !!t.due, ...(str(t.block) ? { block: str(t.block) } : {}), ...(str(t.copy) ? { copy: str(t.copy) } : {}) })),
     } : null,
     study: arr(c.study).filter((s) => s && DAY.test(s.date) && HM.test(s.at)).map((s) => ({ date: s.date, at: s.at,
-      rows: arr(s.rows).filter((r) => r && str(r.label)).map((r) => ({ key: str(r.key), label: r.label })) })).filter((s) => s.rows.length),
+      rows: arr(s.rows).filter((r) => r && str(r.label)).map((r) => ({ key: str(r.key), label: r.label, ...(str(r.copy) ? { copy: str(r.copy) } : {}) })) })).filter((s) => s.rows.length),
+    copies: c.copies && typeof c.copies === 'object' ? Object.fromEntries(Object.entries(c.copies).filter(([k, v]) => str(k) && str(v))) : {},
     exams: arr(c.exams).filter((x) => x && DAY.test(x.date) && str(x.cls) && Number.isFinite(x.ready)).map((x) => ({ date: x.date, cls: x.cls, ready: x.ready })),
     sleep: arr(c.sleep).filter((s) => s && DAY.test(s.date)).map((s) => ({ date: s.date, wake: HM.test(s.wake) ? s.wake : '', bed: HM.test(s.bed) ? s.bed : '', wakeUsual: !!s.wakeUsual, bedUsual: !!s.bedUsual })),
   };

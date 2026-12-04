@@ -1579,7 +1579,7 @@ body:has(.calc-fab) .toast {
 .cal-allday > span.cal-gut { padding: 4px 6px 0 0; font-size: 11px; color: var(--text-secondary); text-align: right; }
 /* One line per day (2026-12-04): items side by side, shrinking with an ellipsis; "+N more" opens the rest (.ad-pop). */
 .cal-allday > div { display: flex; align-items: center; gap: 3px; height: 32px; padding: 0 2px; min-width: 0; overflow: hidden; }
-.cal-allday > div > * { flex: 0 1 auto; min-width: 0; height: 22px; box-sizing: border-box; }
+.cal-allday > div > * { flex: 1 1 0; min-width: 0; height: 22px; box-sizing: border-box; } /* split the day evenly (2026-12-04) */
 .cal-allday > span.cal-gut { height: 32px; box-sizing: border-box; }
 .tl-more { flex: none !important; padding: 0 8px; font: inherit; font-size: 12px; font-weight: 700; line-height: 22px; white-space: nowrap; color: var(--text); background: var(--field); border: 0; border-radius: 4px; }
 .ad-pop { position: fixed; left: 16px; right: 16px; z-index: 900; max-height: 60vh; overflow-y: auto; padding: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35); }
@@ -1623,7 +1623,7 @@ body:has(.calc-fab) .toast {
 .tl-ev .tl-study-head b { font-weight: 600; }
 .tl-study-row { flex: 1 1 130px; display: flex; align-items: center; gap: 6px; min-width: 0; height: 18px; padding: 0 2px 0 6px; font-size: 11px; font-weight: 500; color: #141414; background: rgba(255, 255, 255, 0.95); border-radius: 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
 .tl-study-row i { flex-shrink: 0; width: 9px; height: 9px; border: 1.5px solid #376693; border-radius: 9999px; }
-.tl-block-todo { flex-basis: 170px; padding-right: 8px; } /* a timed to-do in its block (Dinner: Log today's meals), 2026-12-04 */
+.tl-block-todo { flex-basis: 120px; padding-right: 8px; } /* a timed to-do in its block (Dinner: Log today's meals), 2026-12-04 */
 .tl-block-todo i { border-color: var(--app, #376693); }
 .tl-block-todo.planned i { border-style: dashed; }
 .tl-block-todo.due i { background: var(--app, #376693); }
@@ -1655,6 +1655,9 @@ body:has(.calc-fab) .toast {
 .tl-todo.due i { background: var(--a); }
 .tl-adtimed { height: 22px; padding: 0 8px 0 6px; border-radius: 4px; box-shadow: none; }
 .tl-adtimed span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tl-adtimed:has(.tl-copy) { padding-right: 2px; }
+.cal-allday > div > .tl-adshort { flex: 0 0 auto; max-width: 50%; } /* a to-do keeps its short name; events split the rest */
+.tl-adshort { font: inherit; font-size: 12px; font-weight: 700; color: var(--text); cursor: pointer; } /* a to-do's short pill; tap: the list with Copy */
 /* Now line (Colin, 2026-12-03: easier to see): thicker brighter red with a dark edge so it shows over any block, above
    every event, a bigger dot, and the time in a red pill. */
 .tl-now { position: absolute; left: 0; right: 0; height: 0; border-top: 3px solid #ff3b30; box-shadow: 0 0 0 1px var(--bg), 0 0 6px rgba(255, 59, 48, 0.6); z-index: 1; pointer-events: none; } /* under the events (z 2), so it never covers their text (Colin, 2026-12-03) */
