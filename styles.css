@@ -1623,6 +1623,10 @@ body:has(.calc-fab) .toast {
 .tl-ev .tl-study-head b { font-weight: 600; }
 .tl-study-row { flex: 1 1 130px; display: flex; align-items: center; gap: 6px; min-width: 0; height: 18px; padding: 0 2px 0 6px; font-size: 11px; font-weight: 500; color: #141414; background: rgba(255, 255, 255, 0.95); border-radius: 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
 .tl-study-row i { flex-shrink: 0; width: 9px; height: 9px; border: 1.5px solid #376693; border-radius: 9999px; }
+.tl-block-todo { flex-basis: 170px; padding-right: 8px; } /* a timed to-do in its block (Dinner: Log today's meals), 2026-12-04 */
+.tl-block-todo i { border-color: var(--app, #376693); }
+.tl-block-todo.planned i { border-style: dashed; }
+.tl-block-todo.due i { background: var(--app, #376693); }
 .tl-study-row.planned i { border-style: dashed; }
 .tl-study-row.planned { padding-right: 8px; }
 .tl-ev small.tl-ready { margin-top: 2px; font-weight: 700; opacity: 1; }

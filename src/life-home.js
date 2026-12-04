@@ -59,7 +59,8 @@ export function parseSnapshot(text) {
 //   calendar: { at, days: [{ date: 'YYYY-MM-DD', events: [{ title, calendar, color: '#RRGGBB', allDay, start: 'HH:MM', end: 'HH:MM', location, notes, url }] }],
 //     range: { from, to } = the Mac's typical wake to bedtime (from sleep): the hours every day shows, widened for events
 //       in the next two weeks (stableHours),
-//     today: { date, todos: [{ tag, app, title, at: 'HH:MM', due }] },   the Mac's timed to-dos for that day
+//     today: { date, todos: [{ tag, app, title, at: 'HH:MM', due, block? }] },   the Mac's timed to-dos for that day
+//       (block: the event title it's drawn in when there's room, e.g. Health's meals in Dinner; 2026-12-04)
 //     study: [{ date, at: 'HH:MM', rows: [{ key, label }] }],   Study's classes in the Study block starting at `at` that day
 //       (key = a To do row with Copy, today only; those rows show there instead of in the list; later days: the plan),
 //     exams: [{ date, cls, ready }],   readiness % for that class's EXAM/FINAL block that day,
@@ -89,7 +90,7 @@ export function calendarOf(c) {
     today: c.today && DAY.test(c.today.date) ? {
       date: c.today.date,
       allday: arr(c.today.allday).map(String),
-      todos: arr(c.today.todos).filter((t) => t && str(t.title) && HM.test(t.at)).map((t) => ({ tag: str(t.tag), app: str(t.app), title: t.title, at: t.at, due: !!t.due })),
+      todos: arr(c.today.todos).filter((t) => t && str(t.title) && HM.test(t.at)).map((t) => ({ tag: str(t.tag), app: str(t.app), title: t.title, at: t.at, due: !!t.due, ...(str(t.block) ? { block: str(t.block) } : {}) })),
     } : null,
     study: arr(c.study).filter((s) => s && DAY.test(s.date) && HM.test(s.at)).map((s) => ({ date: s.date, at: s.at,
       rows: arr(s.rows).filter((r) => r && str(r.label)).map((r) => ({ key: str(r.key), label: r.label })) })).filter((s) => s.rows.length),
