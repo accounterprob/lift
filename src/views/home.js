@@ -183,14 +183,25 @@ function calendarBlock(view, W) {
   const heads = `<div class="cal-row cal-dh" style="${grid}"><span class="cal-gut"></span>${days.map((x) => { const dt = new Date(`${x.date}T12:00:00`);
     return `<div><span>${WEEKDAY[dt.getDay()]}</span><b${x.date === today ? ' class="today"' : ''}>${dt.getDate()}</b>${x.date === tomorrow ? '<em>Tomorrow</em>' : ''}</div>`; }).join('')}</div>`;
   const adKeys = view.calendar.today?.date === today ? view.calendar.today.allday || [] : [];
-  const adTodo = adKeys.map((key) => { const k = view.todo.findIndex((r) => r.key === key); const r = view.todo[k]; return r ? `<div class="tl-adtodo"><i></i><span>${esc(r.title)}</span>${r.copy ? `<button class="tl-copy" data-copy="${k}">Copy</button>` : ''}</div>` : ''; }).join('');
+  const adTodo = adKeys.map((key) => { const k = view.todo.findIndex((r) => r.key === key); const r = view.todo[k]; return r ? `<div class="tl-adtodo"><i></i><span>${esc(r.title)}</span>${r.copy ? `<button class="tl-copy" data-copy="${k}">Copy</button>` : ''}</div>` : ''; }).filter(Boolean);
   // Timed to-dos (8 PM meals...) sit in today's all-day cell with their time, not over that hour's event (Colin, 2026-12-02).
   const extraToday = view.calendar.today?.date === today ? view.calendar.today : null, nowHM0 = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
   const adTimedList = extraToday ? extraToday.todos : [];
-  const adTimed = adTimedList.map((m) => `<span class="tl-todo tl-adtimed${m.due || m.at <= nowHM0 ? ' due' : ''}" data-app="${esc(m.app)}"><i></i><span>${esc(m.title)}</span><small>${esc(shortClock(m.at))}</small></span>`).join('');
+  const adTimed = adTimedList.map((m) => `<span class="tl-todo tl-adtimed${m.due || m.at <= nowHM0 ? ' due' : ''}" data-app="${esc(m.app)}"><i></i><span>${esc(m.title)}</span><small>${esc(shortClock(m.at))}</small></span>`);
   // At most 4 lines (one finals day has 22 Canvas items), or what today needs: its to-dos always show (same as the Mac).
-  const adMax = Math.max(t0 >= 0 ? L(t0).allDay.length + adKeys.length + adTimedList.length : 0, Math.min(4, Math.max(0, ...days.map((x, k) => (near(x) ? L(k).allDay.length : 0)))));
-  const allDay = adMax ? `<div class="cal-row cal-allday" style="${grid};height:${adMax * 26 + 6}px"><span class="cal-gut">all-day</span>${days.map((x, k) => { if (!drawn(k)) return '<div></div>'; const ad = L(k).allDay, fit = k === t0 || ad.length <= adMax ? ad : ad.slice(0, adMax - 1); return `<div>${fit.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, days[k].date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}${fit.length < ad.length ? `<span class="tl-more">+${ad.length - fit.length} more</span>` : ''}${k === t0 ? adTodo + adTimed : ''}</div>`; }).join('')}</div>` : '';
+  // One line for every day (2026-12-04, same as the Mac: a tall fixed row wasted space on days with none, and sizing it
+  // per day refit the hours after every swipe): items side by side, today's to-dos first; the rest behind "+N more",
+  // which opens the whole list over the calendar (showAllDay).
+  const per = Math.max(2, Math.floor((colW - 64) / 140));
+  calAd = new Map();
+  const adCells = days.map((x, k) => {
+    if (!drawn(k)) return '<div></div>';
+    const items = [...(k === t0 ? [...adTodo, ...adTimed] : []), ...L(k).allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, x.date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; })];
+    if (items.length <= per) return `<div>${items.join('')}</div>`;
+    calAd.set(x.date, items.join(''));
+    return `<div>${items.slice(0, per - 1).join('')}<button class="tl-more" data-admore="${x.date}">+${items.length - per + 1} more</button></div>`;
+  }).join('');
+  const allDay = `<div class="cal-row cal-allday" style="${grid}"><span class="cal-gut">all-day</span>${adCells}</div>`;
   // The all-day row keeps that height while swiping (2026-12-04, same as the Mac: resizing it per day refit the hours
   // after every swipe); a busier day further off shows what fits and "+N more".
   const labels = []; for (let h = Math.ceil(from / 60); h <= Math.floor(to / 60); h++) if (!showNow || Math.abs(px(h * 60) - px(nowM)) >= 15) labels.push(`<span style="top:${px(h * 60)}px">${hourLabel(h)}</span>`); // the now label wins a tie
@@ -313,6 +324,23 @@ function drawApp(ctx, key, tab = appTab[key] || 0, keepScroll = false) {
 // scrolling closes it. Only what the block doesn't show (no date, time or calendar): title, location, notes, link.
 const linkify = (text) => esc(text).replace(/https?:\/\/[^\s<>"']+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 const closeEvent = () => document.querySelector('.ev-pop')?.remove();
+// "+N more" in the all-day row: that day's whole list over the calendar (2026-12-04, same as the Mac). Inside Home's
+// container, so its Copy and event taps go through handleClick. A tap elsewhere or a scroll closes it.
+let calAd = new Map();
+const closeAllDay = () => document.querySelector('.ad-pop')?.remove();
+function showAllDay(root, btn) {
+  closeAllDay();
+  const date = btn.dataset.admore, html = calAd.get(date), cell = btn.parentElement;
+  if (!html || !cell) return;
+  const pop = document.createElement('div');
+  pop.className = 'ad-pop';
+  pop.innerHTML = `<h3>${esc(new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}</h3><div class="ad-list">${html}</div>`;
+  root.append(pop);
+  pop.style.top = `${Math.max(8, Math.min(cell.getBoundingClientRect().top - 6, innerHeight - pop.offsetHeight - 8))}px`;
+}
+const inPop = (el) => el?.closest?.('.ad-pop, .ev-pop');
+document.addEventListener('pointerdown', (e) => { if (!inPop(e.target)) closeAllDay(); }, true);
+document.addEventListener('scroll', (e) => { if (!inPop(e.target)) closeAllDay(); }, true);
 function showEvent(e, anchor) {
   closeEvent();
   const pop = document.createElement('div');
@@ -337,6 +365,7 @@ function handleClick(ctx, e) {
   if (!t || !ctx.isCurrent()) return;
   const { view } = state();
   const d = t.dataset;
+  if (d.admore) { showAllDay(ctx.container, t); return; }
   if (d.act === 'update') { pickFile(ctx); return; }
   if (d.act === 'send') { send(ctx); return; }
   if (d.otherCal != null) { localStorage.setItem(OTHER_KEY, otherOn() ? '0' : '1'); draw(ctx); return; }

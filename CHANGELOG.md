@@ -1,5 +1,7 @@
 # Change log
 
+**2026-12-04 17:33 CT, Opus 5.5:** Home calendar (twin of the Mac): the all-day row is one line for every day, items side by side with today's to-dos first; "+N more" opens the day's whole list over the calendar. v142.
+
 **2026-12-04 17:27 CT, Opus 5.5:** Home calendar (twin of the Mac): the all-day row keeps one height while swiping (busiest day in the week around today, at most 4 lines unless today needs more; a busier day shows "+N more"), so a swipe no longer refits the hours. v141.
 
 **2026-12-04 17:17 CT, Opus 5.5:** Home calendar (twin of Life's Mac Home): every day shows the same hours, so a swipe no longer moves the hour lines (Colin). New `stableHours` in `life-home.js` replaces `fitHours`: the Mac's usual waking day (`calendar.range`), widened for events today through two weeks ahead; events outside are clipped to the edge. Test added. v139, checked with his real life-phone.json.
