@@ -14,8 +14,7 @@ export function renderHomeTab(ctx) {
   const onClick = (e) => handleClick(ctx, e);
   root.addEventListener('click', onClick);
   // The calendar strip scrolls natively (a finger swipe glides and settles on a day): keep the month and ‹ Today › in step.
-  // Once the strip settles, fit the day again: the all-day row only grows for the day on screen, so a day with fewer
-  // all-day items leaves room for taller hours (2026-12-02: a gap under the last hour after swiping).
+  // Once the strip settles, redraw only near the edge of the days drawn: the hours and the all-day row stay put (2026-12-04).
   let fitT = 0;
   const onScroll = (e) => { if (e.target.classList?.contains('cal-scroll')) { calNavState(root, e.target); clearTimeout(fitT); fitT = setTimeout(() => { if (!ctx.isCurrent()) return; if (calOffDrawn()) { const y = root.scrollTop; draw(ctx); root.scrollTop = y; } else fitCalendar(ctx); }, 250); } };
   root.addEventListener('scroll', onScroll, true);
@@ -189,8 +188,11 @@ function calendarBlock(view, W) {
   const extraToday = view.calendar.today?.date === today ? view.calendar.today : null, nowHM0 = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
   const adTimedList = extraToday ? extraToday.todos : [];
   const adTimed = adTimedList.map((m) => `<span class="tl-todo tl-adtimed${m.due || m.at <= nowHM0 ? ' due' : ''}" data-app="${esc(m.app)}"><i></i><span>${esc(m.title)}</span><small>${esc(shortClock(m.at))}</small></span>`).join('');
-  const adMax = Math.max(0, ...days.map((x, k) => (near(x) ? L(k).allDay.length + (k === t0 ? adKeys.length + adTimedList.length : 0) : 0)));
-  const allDay = adMax ? `<div class="cal-row cal-allday" style="${grid};height:${adMax * 26 + 6}px"><span class="cal-gut">all-day</span>${days.map((x, k) => !drawn(k) ? '<div></div>' : `<div>${L(k).allDay.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, days[k].date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}${k === t0 ? adTodo + adTimed : ''}</div>`).join('')}</div>` : '';
+  // At most 4 lines (one finals day has 22 Canvas items), or what today needs: its to-dos always show (same as the Mac).
+  const adMax = Math.max(t0 >= 0 ? L(t0).allDay.length + adKeys.length + adTimedList.length : 0, Math.min(4, Math.max(0, ...days.map((x, k) => (near(x) ? L(k).allDay.length : 0)))));
+  const allDay = adMax ? `<div class="cal-row cal-allday" style="${grid};height:${adMax * 26 + 6}px"><span class="cal-gut">all-day</span>${days.map((x, k) => { if (!drawn(k)) return '<div></div>'; const ad = L(k).allDay, fit = k === t0 || ad.length <= adMax ? ad : ad.slice(0, adMax - 1); return `<div>${fit.map((e) => { const bg = e.color || '#8E8E93'; return `<div class="tl-chip" data-ev="${evRef(e, days[k].date)}" style="--c:${bg};--ink:${ink(bg)}">${esc([e.title, e.location].filter(Boolean).join(' · '))}</div>`; }).join('')}${fit.length < ad.length ? `<span class="tl-more">+${ad.length - fit.length} more</span>` : ''}${k === t0 ? adTodo + adTimed : ''}</div>`; }).join('')}</div>` : '';
+  // The all-day row keeps that height while swiping (2026-12-04, same as the Mac: resizing it per day refit the hours
+  // after every swipe); a busier day further off shows what fits and "+N more".
   const labels = []; for (let h = Math.ceil(from / 60); h <= Math.floor(to / 60); h++) if (!showNow || Math.abs(px(h * 60) - px(nowM)) >= 15) labels.push(`<span style="top:${px(h * 60)}px">${hourLabel(h)}</span>`); // the now label wins a tie
   const gutter = `<div class="cal-gut tl-gut">${labels.join('')}${showNow ? `<span class="tl-now-label" style="top:${px(nowM)}px">${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</span>` : ''}</div>`;
   const lines = `background-position:0 ${px(Math.ceil(from / 60) * 60)}px;--hour:${HOUR}px`;
@@ -220,8 +222,6 @@ function calNavState(root, sc) {
   const v = calNav; if (!v) return;
   const pos = sc.scrollLeft / v.colW, day = v.dates[Math.max(0, Math.min(v.dates.length - 1, Math.round(pos)))];
   calPos = pos;
-  const ad = root.querySelector('.cal-allday');
-  if (ad) { let most = 0; for (let k = Math.max(0, Math.floor(pos)); k <= Math.min(v.dates.length - 1, Math.ceil(pos + 1 - 1.05)); k++) most = Math.max(most, ad.children[k + 1]?.children.length || 0); ad.style.height = `${most * 26 + (most ? 6 : 0)}px`; } // only as tall as the days on screen need
   const m = root.querySelector('#life-cal-month');
   if (m && day) m.textContent = new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const [prev, today, next] = root.querySelectorAll('.life-cal-nav [data-calstep]');
