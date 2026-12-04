@@ -1,7 +1,7 @@
 import { esc } from '../utils.js';
 import {
   SNAP_KEY, OPS_KEY, SENT_KEY, NAMES, normalizeStored, loadJSON, saveJSON, parseSnapshot, applyOps, pruneOps,
-  makeOp, changesFile, relTime, isStale, sentLabel, localDay, calendarDays, dayLayout, fitHours, clock12, ink, placedKeys,
+  makeOp, changesFile, relTime, isStale, sentLabel, localDay, calendarDays, dayLayout, stableHours, clock12, ink, placedKeys,
 } from '../life-home.js';
 
 // Life's Home: the Mac's to-dos (hiding one or Nothing to add goes back to the Mac with Send), the calendar
@@ -17,7 +17,7 @@ export function renderHomeTab(ctx) {
   // Once the strip settles, fit the day again: the all-day row only grows for the day on screen, so a day with fewer
   // all-day items leaves room for taller hours (2026-12-02: a gap under the last hour after swiping).
   let fitT = 0;
-  const onScroll = (e) => { if (e.target.classList?.contains('cal-scroll')) { calNavState(root, e.target); clearTimeout(fitT); fitT = setTimeout(() => { if (!ctx.isCurrent()) return; if (calOffDrawn() || calHoursChanged(ctx)) { const y = root.scrollTop; draw(ctx); root.scrollTop = y; } else fitCalendar(ctx); }, 250); } };
+  const onScroll = (e) => { if (e.target.classList?.contains('cal-scroll')) { calNavState(root, e.target); clearTimeout(fitT); fitT = setTimeout(() => { if (!ctx.isCurrent()) return; if (calOffDrawn()) { const y = root.scrollTop; draw(ctx); root.scrollTop = y; } else fitCalendar(ctx); }, 250); } };
   root.addEventListener('scroll', onScroll, true);
   ctx.onDispose(() => { clearTimeout(fitT); root.removeEventListener('click', onClick); root.removeEventListener('scroll', onScroll, true); });
   draw(ctx);
@@ -111,13 +111,6 @@ let calHours = 0;
 let calNav = null; // { dates, t0, colW, lo, hi }: the strip drawn (lo..hi: the days with their events drawn)
 const CAL_WIN = 14; // days drawn on each side of the strip's spot (see calendarBlock)
 const WEEKDAY = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-// Settled on a day whose hours differ from the ones drawn: redraw with its hours.
-let calDaysNow = null;
-function calHoursChanged() {
-  const v = calNav; if (!v || calPos == null || !v.range || !calDaysNow) return false;
-  const k = Math.round(Math.max(0, Math.min(calPos, calDaysNow.days.length - 1))), r = fitHours([calDaysNow.days[k]], calDaysNow.range);
-  return `${r.from}-${r.to}` !== v.range;
-}
 // Settled near the edge of the days drawn: redraw around the new spot.
 function calOffDrawn() {
   const v = calNav; if (!v || calPos == null || v.lo == null) return false;
@@ -178,14 +171,13 @@ function calendarBlock(view, W) {
   calNav = { dates: days.map((x) => x.date), t0, colW, lo, hi };
   const tomorrow = (() => { const x = new Date(`${today}T12:00:00`); x.setDate(x.getDate() + 1); return localDay(x); })();
   const range = (on && other.range) || view.calendar.range || undefined, layouts = [];
-  calDaysNow = { days, range };
   const L = (k) => (layouts[k] ||= dayLayout(days[k].events, range));
   const tNoon = new Date(`${today}T12:00:00`).getTime(), near = (d) => Math.abs(new Date(`${d.date}T12:00:00`) - tNoon) <= 7 * 864e5 + 3600e3;
-  // Hours: the day on screen, first start to last end (fitHours; same as the Mac, Colin 2026-12-02), so its last event
-  // reaches the bottom; swiping to another day redraws with that day's hours.
-  const { from, to } = fitHours([days[at]], range);
-  calNav.range = `${from}-${to}`;
+  // Hours: the same for every day (stableHours; same as the Mac, 2026-12-04), so swiping doesn't move the hour lines.
+  // An event outside them is clipped to the edge, at least 15 minutes tall (its block still says its real time).
+  const { from, to } = stableHours(days, today, range);
   const px = (m) => ((m - from) / 60) * HOUR;
+  const clip = (y) => { const s = Math.min(Math.max(y.s, from), to - 15), f = Math.max(Math.min(y.f, to), s + 15); return s === y.s && f === y.f ? y : { ...y, s, f }; };
   calHours = (to - from) / 60;
   const d = new Date(), nowM = d.getHours() * 60 + d.getMinutes(), nowHM = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, showNow = t0 >= 0 && nowM >= from && nowM <= to;
   const grid = `grid-template-columns:54px repeat(${days.length}, ${colW}px)`;
@@ -211,7 +203,7 @@ function calendarBlock(view, W) {
     for (const t of (isToday && extra ? extra.todos : [])) if (toMin(t.at) >= from && toMin(t.at) <= to) (groups[t.at] ||= []).push({ ...t, due: t.due || t.at <= nowHM });
     const marks = Object.entries(groups).map(([at, ts]) => `<div class="tl-mark" style="top:${px(toMin(at))}px">${ts.map((t) =>
       `<span class="tl-todo${t.due ? ' due' : ''}" data-app="${esc(t.app)}"><i></i>${esc(t.title)}<small>${esc(shortClock(at))}</small></span>`).join('')}</div>`).join('');
-    return `<div class="tl-col${isToday ? ' today' : ''}" style="${lines}">${L(k).timed.map((y) => eventHTML(view, y, px, x.date)).join('')}${isToday && showNow ? `<div class="tl-now" style="top:${px(nowM)}px"></div>` : ''}</div>`;
+    return `<div class="tl-col${isToday ? ' today' : ''}" style="${lines}">${L(k).timed.map((y) => eventHTML(view, clip(y), px, x.date)).join('')}${isToday && showNow ? `<div class="tl-now" style="top:${px(nowM)}px"></div>` : ''}</div>`;
   }).join('');
   return `<div class="life-cal-head"><div class="life-cal-name" id="life-cal-month">${esc(new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
     <div class="life-cal-nav">${other ? `<button class="life-pill cal-other" data-other-cal aria-pressed="${on}" style="--c:${other.color || '#8E8E93'};--ink:${ink(other.color || '#8E8E93')}"><i></i>${esc(other.label)}</button>` : ''}<button class="life-pill" data-calstep="-1" aria-label="Previous day">‹</button><button class="life-pill" data-calstep="0">Today</button><button class="life-pill" data-calstep="1" aria-label="Next day">›</button></div></div>

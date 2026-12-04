@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay, calendarDays, dayLayout, clock12, ink, placedKeys } from '../src/life-home.js';
+import { parseSnapshot, normalizeStored, applyOps, pruneOps, changesFile, makeOp, relTime, localDay, calendarDays, dayLayout, stableHours, clock12, ink, placedKeys } from '../src/life-home.js';
 
 const SAMPLE = readFileSync(new URL('../tools/sample-life-phone.json', import.meta.url), 'utf8');
 const snap = () => parseSnapshot(SAMPLE).snapshot;
@@ -178,4 +178,17 @@ test('Library reads old phone pages and stored snapshots while preferring the ne
   doc.apps.library = { tabs: [{ label: 'Library', sections: [{ title: 'Current page' }] }] };
   assert.equal(parseSnapshot(JSON.stringify(doc)).snapshot.apps.library.tabs[0].label, 'Library');
   assert.equal(normalizeStored(doc).apps.library.tabs[0].label, 'Library');
+});
+
+test('every day shows the same hours: the waking day, widened only for events in the next two weeks', () => {
+  const ev = (start, end) => ({ title: 'x', allDay: false, start, end });
+  const wake = { from: 450, to: 1410 }; // 7:30 AM to 11:30 PM
+  const days = [
+    { date: '2026-11-28', events: [ev('05:00', '06:00')] }, // past: clipped, not widened
+    { date: '2026-12-04', events: [ev('08:00', '21:00')] },
+    { date: '2026-12-10', events: [ev('06:10', '07:00')] }, // next two weeks: widens to 6 AM
+    { date: '2026-12-25', events: [ev('23:00', '23:59')] }, // beyond two weeks: clipped
+  ];
+  assert.deepEqual(stableHours(days, '2026-12-04', wake), { from: 360, to: 1410 });
+  assert.deepEqual(stableHours([], '2026-12-04'), { from: 420, to: 1320 });
 });
